@@ -161,6 +161,20 @@ public class MockupsPrintfulPruebas
     }
 
     [Fact]
+    public async Task UnMotivoQueAgotaElTiempoDeLaExpresionRegularSeOmiteSinRomperLaConsulta()
+    {
+        // Muchos inicios de URL sin "?" ni espacios: coste cuadrático, muy por encima del límite de 1 s.
+        var detalle = string.Concat(Enumerable.Repeat("http://", 200_000));
+        var proveedor = Crear(new Manejador(_ => Json(
+            $$"""{"data":[{"id":1,"status":"failed","failure_reasons":[{"type":"lento","detail":"{{detalle}}"},{"type":"otro"}]}]}""")));
+
+        var r = await proveedor.ConsultarTareaMockupAsync("1", default);
+
+        Assert.Equal(EstadoMockupProveedor.Fallida, r!.Estado);
+        Assert.Equal("motivo omitido: no se pudo depurar a tiempo; otro", r.Motivo);
+    }
+
+    [Fact]
     public async Task LaUrlDeEjemploDeLaDocumentacionSeDescargaConLosHostsPorOmision()
     {
         var m = new Manejador(_ => new(HttpStatusCode.OK) { Content = new ByteArrayContent([1]) });

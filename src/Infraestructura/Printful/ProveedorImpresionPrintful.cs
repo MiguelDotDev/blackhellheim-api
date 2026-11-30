@@ -13,7 +13,7 @@ using Microsoft.Extensions.Options;
 namespace BlackHellHeim.Infraestructura.Printful;
 
 /// <summary>Adaptador HTTP de la API v2 de catálogo de Printful (rutas verificadas el 2026-11-11, T002).</summary>
-public sealed class ProveedorImpresionPrintful(
+public sealed partial class ProveedorImpresionPrintful(
     HttpClient http, IOptions<OpcionesPrintful> opciones, IMemoryCache cache, TimeProvider reloj, IContextoEjecucion contexto,
     OpcionesMockups? mockups = null, ILogger<ProveedorImpresionPrintful>? log = null)
     : IProveedorImpresion
@@ -88,8 +88,23 @@ public sealed class ProveedorImpresionPrintful(
         // El detalle puede repetir la URL enviada: se quita la consulta para no persistir firmas ni tokens.
         var partes = (f.ValueKind == JsonValueKind.Array ? f.EnumerateArray().ToList() : [f])
             .Select(r => Texto(r, "type") is { Length: > 0 } tipo ? $"{tipo}: {Texto(r, "detail")}".TrimEnd(' ', ':') : r.GetRawText())
-            .Select(p => Regex.Replace(p, @"(https?://[^\s""'?]+)\?[^\s""']*", "$1"));
+            .Select(QuitarConsultas);
         return string.Join("; ", partes);
+    }
+
+    [GeneratedRegex(@"(https?://[^\s""'?]+)\?[^\s""']*", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UrlConConsulta();
+
+    private static string QuitarConsultas(string texto)
+    {
+        try
+        {
+            return UrlConConsulta().Replace(texto, "$1");
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return "motivo omitido: no se pudo depurar a tiempo"; // sin depurar no se persiste: puede llevar firmas
+        }
     }
 
     public async Task<byte[]?> DescargarImagenAsync(Uri url, long maxBytes, CancellationToken cancelacion)
