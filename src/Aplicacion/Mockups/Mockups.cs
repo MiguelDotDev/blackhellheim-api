@@ -220,8 +220,8 @@ public sealed class ManejadorFinalizarTareaMockup(
 // --- Evento mockup_task_finished (HU-22) ---------------------------------------------------
 
 /// <summary>
-/// Consumidor del evento. El evento solo avisa: el resultado se vuelve a pedir a Printful, así no
-/// depende de la forma exacta del payload (sin verificar, [MANUAL]); el polling cubre cualquier diferencia.
+/// Consumidor del evento. El evento solo avisa: del payload solo se toma el id de tarea (verificado con una
+/// entrega real el 30-nov-2026) y el resultado se vuelve a pedir a Printful; el polling es el respaldo.
 /// </summary>
 public sealed class ManejadorMockupTaskFinished(ISender emisor, IRepositorioMockups repositorio) : IManejadorEventoProveedor
 {
