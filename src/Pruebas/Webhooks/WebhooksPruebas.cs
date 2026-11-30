@@ -188,7 +188,7 @@ public class WebhooksPruebas : IClassFixture<FabricaApiPruebas>
 
     public WebhooksPruebas(FabricaApiPruebas fabrica) => _fabrica = fabrica;
 
-    private static Task<HttpResponseMessage> Enviar(HttpClient cliente, string cuerpo, string? firma, string cabecera = "X-Printful-Signature")
+    private static Task<HttpResponseMessage> Enviar(HttpClient cliente, string cuerpo, string? firma, string cabecera = "x-pf-webhook-signature")
     {
         var peticion = new HttpRequestMessage(HttpMethod.Post, "/webhooks/printful")
         { Content = new StringContent(cuerpo, Encoding.UTF8, "application/json") };

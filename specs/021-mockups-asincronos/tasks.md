@@ -5,7 +5,7 @@ Etiquetas: [BE] [DB] [MANUAL]. Pruebas primero (constitución III). Formato: `- 
 ## Fase 1: Preparación
 - [x] T001 [BE] Escribir la prueba de contrato de `contratos/openapi.yaml` en `src/Pruebas/Api` (falla hasta tener los endpoints); al terminar la fase 6, quitar `x-pendiente` del contrato.
 - [x] T002 [BE] Crear `specs/021-mockups-asincronos/investigacion.md` solo con la lista de supuestos de Printful v2 que el código fija (rutas, campos, forma del evento `mockup_task_finished`, host de descarga `files.cdn.printful.com`) y que NO se verificaron; el razonamiento está en `research.md`; sin dependencias nuevas.
-- [ ] T003 [MANUAL] Verificar con token real de Printful y URL pública del arte un mockup de prueba y la forma real del evento (cuenta y secretos de la titular; no versionar valores).
+- [x] T003 [MANUAL] Verificar con token real de Printful y URL pública del arte un mockup de prueba y la forma real del evento (cuenta y secretos de la titular; no versionar valores). Verificado el 30-nov-2026 en Azure: tarea `be17c53d-2eec-4d44-800f-da5c9a43a655` `Completada` con 2 imágenes, firma real aceptada en `x-pf-webhook-signature` y tarea cerrada por el evento del webhook.
 
 ## Fase 2: Base común (bloquea las historias)
 - [x] T004 [DB] Dominio `src/Dominio/Mockups`: `TareaMockup` (Id, DisenoId, PrintfulTaskId varchar(60), Estado `Pendiente`/`Completada`/`Fallida` varchar(12), Motivo varchar(300) nullable, CreadaUtc, FinalizadaUtc nullable) e `ImagenMockup` (Id, TareaId, Color varchar(60), Posicion varchar(40), Url varchar(500), NombreBlob varchar(200)).
