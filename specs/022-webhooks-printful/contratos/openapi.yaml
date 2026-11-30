@@ -10,10 +10,10 @@ paths:
       operationId: recibirWebhookPrintful
       summary: Recibe un evento de Printful
       parameters:
-        - name: X-Printful-Signature
+        - name: x-pf-webhook-signature
           in: header
           required: true
-          description: Firma HMAC-SHA256 hexadecimal del cuerpo (nombre configurable; el nombre real de la cabecera está SIN VERIFICAR).
+          description: Firma HMAC-SHA256 hexadecimal del cuerpo en Printful v2 (nombre configurable). Printful envía además la clave pública en x-pf-webhook-public-key; la API no la usa.
           schema:
             type: string
       requestBody:

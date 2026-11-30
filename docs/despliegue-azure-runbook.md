@@ -116,6 +116,11 @@ Repite con `blackhellheim-migraciones` (y con los de la web). Las imágenes no c
 4. El flujo hace: publicar imágenes (`:<sha>`) → actualizar y ejecutar el job de migraciones (detiene todo si falla) → crear revisión nueva con 0 % de tráfico
    → probar `/salud` en la URL de la etiqueta `nueva` (`bhh-api---nueva.<dominio>`; una revisión con 0 % solo es accesible por etiqueta, según la documentación de Container Apps) → mover 100 % del tráfico → conservar las 3 últimas revisiones.
 
+### Migraciones y base pausada
+El bundle de migraciones reintenta solo los errores transitorios de SQL (incluido 40613) con `EnableRetryOnFailure` en `FabricaContextoDiseno`:
+hasta 8 reintentos con espera creciente (máximo 30 s cada uno, ~2 min de espera en total, más el tiempo de cada conexión). La estrategia no reintenta una clave errónea ni un error de SQL de la migración. Ante un login fallido el bundle ya insistía ~1 min antes de fallar, y sigue igual.
+El límite del job sigue en 600 s y `replica-retry-limit` en 0. La API en ejecución no usa esta configuración.
+
 ## 7. Web — **[MANUAL]** (el contenido vive en `blackhellheim-web`)
 
 La web no se despliega desde este repo. Lo que debe cumplir (contrato de `specs/025-despliegue-azure/spec.md`):
@@ -164,7 +169,8 @@ En el navegador: la web carga con candado HTTPS y las llamadas a `/api/...` resp
 | La revisión no inicia: `ImagePullBackOff` / `UNAUTHORIZED` | El paquete de GHCR sigue privado, o el nombre tiene mayúsculas | Hazlo público (paso 5); el nombre de la imagen va en minúsculas |
 | Revisión sana pero 502/503 en la URL pública | Puerto de ingreso ≠ 8080 | `az containerapp ingress update -n bhh-api -g bhh-prod-rg --target-port 8080` (el flujo ya lo hace) |
 | `/salud` de la revisión nueva falla y no hay tráfico | Falta un secreto o la base está despertando | `az containerapp logs show -n bhh-api -g bhh-prod-rg --revision <rev> --tail 100`; confirma el paso 3 |
-| Migración falla: `Login failed` / timeout | Clave SQL errónea o regla de firewall ausente / base pausada | Repite el paso 3 con la clave correcta; reintenta (la base despierta en ~1 min); `az sql server firewall-rule list -g bhh-prod-rg -s <servidor>` |
+| Migración falla: `Login failed` / timeout | Clave SQL errónea o regla de firewall ausente | Repite el paso 3 con la clave correcta; `az sql server firewall-rule list -g bhh-prod-rg -s <servidor>` |
+| Migración falla: `40613` / `is not currently available` | La base serverless seguía pausada tras agotar los reintentos (o se agotó la cuota gratuita) | *Re-run failed jobs*; si persiste, revisa el estado y la cuota de la base en el portal |
 | **CORS** en el navegador | Se llama a la URL del API directamente desde otro origen. La API **no** habilita CORS (mismo origen) | Llama siempre a `/api/...` en el dominio de la web; no pongas la URL `*.azurecontainerapps.io` del API en el frontend |
 | **Prefijo `/api`**: 404 en `/api/salud` | El proxy no quita `/api`, o la API recibe `/api/salud` | El proxy debe reescribir `/api/x` → `/x` (en nginx: `location /api/ { proxy_pass http://bhh-api/; }` con la barra final) |
 | **Cookies**: la sesión no persiste | La cookie es `Secure` + `SameSite=Lax`: la web debe servirse por HTTPS y el proxy debe reenviar `Set-Cookie`, `X-Forwarded-Proto` y `Host` | Comprueba HTTPS en la web; la API ya procesa `X-Forwarded-*` (`ASPNETCORE_FORWARDEDHEADERS_ENABLED=true`); no cambies el dominio entre la web y el API |
@@ -178,4 +184,4 @@ Ejecutado el 13 nov 2026. El CD desplegó el API y `/salud` responde.
 
 1. **Región**: `southcentralus` y `eastus2` rechazaron servidores SQL nuevos (`RegionDoesNotAllowProvisioning`). La región final es `westus3`.
 2. **OIDC**: hubo que actualizar el sujeto de la credencial federada al formato con IDs numéricos de GitHub: `repo:MiguelDotDev@201974453/blackhellheim-api@1453202675:environment:produccion`.
-3. **Base serverless pausada**: hace fallar el job de migraciones. Se reintenta con *Re-run failed jobs*. Mejora pendiente: abrir la base antes de migrar o subir `replica-retry-limit`.
+3. **Base serverless pausada**: hace fallar el job de migraciones. Se reintenta con *Re-run failed jobs*. Resuelto el 30 nov 2026 (4 despliegues fallidos con error 40613): ver «Migraciones y base pausada».

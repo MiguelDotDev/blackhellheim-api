@@ -132,7 +132,7 @@ public class MockupsEndpointsPruebas(FabricaApiPruebas fabrica) : IClassFixture<
         var cuerpo = """{"occurred_at":"ID","type":"TIPO","data":{"mockup_task":{"id":"TAREA"}}}""".Replace("ID", id).Replace("TIPO", tipo).Replace("TAREA", tarea);
         var firma = Convert.ToHexString(HMACSHA256.HashData(Convert.FromHexString(Secreto), Encoding.UTF8.GetBytes(cuerpo))).ToLowerInvariant();
         var r = new HttpRequestMessage(HttpMethod.Post, "/webhooks/printful") { Content = new StringContent(cuerpo, Encoding.UTF8, "application/json") };
-        r.Headers.Add("X-Printful-Signature", firma);
+        r.Headers.Add("x-pf-webhook-signature", firma);
         return c.SendAsync(r);
     }
 

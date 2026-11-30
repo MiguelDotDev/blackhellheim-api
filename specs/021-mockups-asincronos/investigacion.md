@@ -1,6 +1,6 @@
 # Investigación 021 (T002): supuestos de Printful v2 fijados en el código
 
-**Ninguno está verificado contra Printful real** (sin llamadas externas en esta sesión). El razonamiento está en [research.md](research.md); la verificación es `[MANUAL]` (T003).
+Se escribieron sin llamadas reales; lo confirmado después está en los hallazgos y en la verificación del 30-nov-2026. El razonamiento está en [research.md](research.md); la verificación es `[MANUAL]` (T003).
 
 | Supuesto | Dónde está en el código |
 |---|---|
@@ -16,3 +16,8 @@
 
 ## Hallazgo (2026-11-27): host de `mockup_url`
 Con Printful real la tarea cerraba `Fallida` con «Printful no devolvió imágenes válidas.». La documentación oficial v2 (`developers.printful.com/docs/v2-beta`, `GET /v2/mockup-tasks`) confirma los nombres de campo que usa el código y muestra `mockup_url` en `printful-upload.s3-accelerate.amazonaws.com`, ausente de la lista permitida. La URL es temporal (se borra tras un día). Corrección: el host se admite por omisión; `failure_reasons[{type,detail}]` queda en `Motivo` y en un Warning con conteos y hosts rechazados. **Sin confirmar** con la respuesta de una tarea real (faltó su id).
+
+## Verificación real (30-nov-2026)
+Tarea `be17c53d-2eec-4d44-800f-da5c9a43a655` en Azure: `Completada` con 2 imágenes copiadas a Blob, cerrada por el evento del webhook (el polling no intervino). Esto confirma el hallazgo del 27-nov: el host de descarga real es `printful-upload.s3-accelerate.amazonaws.com`. La ruta exacta del id dentro de `data` no se observó (los logs no muestran el cuerpo).
+
+**Redirecciones**: `DescargarImagenAsync` solo valida esquema y host de la URL inicial. Hoy no se siguen redirecciones (`AllowAutoRedirect = false` en `RegistroPrintful`), así que un 3xx cuenta como fallo transitorio. Pendiente aparte: si algún día se siguen, validar cada salto; ninguna prueba cubre esa configuración.

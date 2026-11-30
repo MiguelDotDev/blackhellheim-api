@@ -8,7 +8,7 @@ Endpoint público que lee el cuerpo crudo, verifica la firma HMAC-SHA256 con tie
 ## Decisiones
 1. Puerto `IManejadorEventoProveedor { string Proveedor; IReadOnlyCollection<string> Tipos; Task ManejarAsync(EventoRecibido, ct) }` en Aplicación; HU-21 y HU-32 solo agregan implementaciones. HU-29 reutiliza la tabla para Stripe.
 2. Procesamiento síncrono dentro de la petición (eventos pequeños); un consumidor que falla deja el evento `Fallido` y el endpoint responde `500` para que el proveedor reintente; al reintento se reprocesan solo los eventos `Recibido`/`Fallido`.
-3. Cabecera y formato de firma configurables (`Printful:CabeceraFirma`, por omisión `X-Printful-Signature`); secreto en `Printful__SecretoWebhook`, nunca en el repo.
+3. Cabecera y formato de firma configurables (`Printful:CabeceraFirma`, por omisión `x-pf-webhook-signature`); secreto en `Printful__SecretoWebhook`, nunca en el repo.
 4. Límite de cuerpo 1 MB.
 5. Sin secreto configurado el endpoint responde 503.
 
