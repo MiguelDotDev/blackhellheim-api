@@ -1,5 +1,6 @@
 using BlackHellHeim.Aplicacion.Catalogo;
 using BlackHellHeim.Dominio.Disenos;
+using BlackHellHeim.Dominio.Mockups;
 using BlackHellHeim.Infraestructura.Persistencia;
 using Microsoft.EntityFrameworkCore;
 
@@ -31,8 +32,16 @@ public sealed class ConsultasCatalogo(ContextoBlackHellHeim contexto) : IConsult
         Proyectar(contexto.Disenos.AsNoTracking().Where(d => d.Estado == EstadoDiseno.Publicado && d.Slug == slug
             && d.Variantes.Any(v => v.Activa))).FirstOrDefaultAsync(cancelacion);
 
+    public async Task<IReadOnlyList<ImagenCatalogoDto>> ListarMockupsAsync(Guid disenoId, CancellationToken cancelacion)
+    {
+        var ultima = contexto.TareasMockup.Where(t => t.DisenoId == disenoId && t.Estado == EstadoTareaMockup.Completada)
+            .OrderByDescending(t => t.FinalizadaUtc).Select(t => t.Id).Take(1);
+        return await contexto.ImagenesMockup.AsNoTracking().Where(i => ultima.Contains(i.TareaId))
+            .Select(i => new ImagenCatalogoDto(i.Color, i.Posicion, i.Url)).ToListAsync(cancelacion);
+    }
+
     private static IQueryable<FilaDiseno> Proyectar(IQueryable<Diseno> consulta) =>
         consulta.Select(d => new FilaDiseno(d.Id, d.Slug, d.Nombre, d.Descripcion,
             d.ArchivoArte != null ? d.ArchivoArte.Url : null, d.CreadoUtc,
-            d.Variantes.Where(v => v.Activa).Select(v => new FilaVariante(v.Color, v.CodigoColor, v.Talla, v.CostoBaseUsd)).ToList()));
+            d.Variantes.Where(v => v.Activa).Select(v => new FilaVariante(v.Id, v.Color, v.CodigoColor, v.Talla, v.CostoBaseUsd)).ToList()));
 }

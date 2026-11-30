@@ -198,8 +198,12 @@ components:
           format: int32
     VarianteCatalogoDto:
       type: object
-      required: [color, codigoColor, talla, precioMxn, disponible]
+      required: [varianteId, color, codigoColor, talla, precioMxn, disponible]
       properties:
+        varianteId:
+          type: string
+          format: uuid
+          description: Id interno de la variante. Varios diseños pueden compartirlo; no identifica por sí solo la playera.
         color:
           type: string
         codigoColor:
@@ -211,9 +215,19 @@ components:
           format: double
         disponible:
           type: boolean
+    ImagenCatalogoDto:
+      type: object
+      required: [color, posicion, url]
+      properties:
+        color:
+          type: string
+        posicion:
+          type: string
+        url:
+          type: string
     PlayeraDetalleDto:
       type: object
-      required: [slug, nombre, descripcion, imagenes, colores, tallas, variantes]
+      required: [slug, nombre, descripcion, imagenes, colores, tallas, variantes, imagenesPorColor]
       properties:
         slug:
           type: string
@@ -237,6 +251,11 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/VarianteCatalogoDto'
+        imagenesPorColor:
+          type: array
+          description: Mockups de la última tarea completada, solo de colores con variante activa; vacío si no hay.
+          items:
+            $ref: '#/components/schemas/ImagenCatalogoDto'
     ProblemDetails:
       type: object
       required: [type, title, status, codigo, idCorrelacion]
