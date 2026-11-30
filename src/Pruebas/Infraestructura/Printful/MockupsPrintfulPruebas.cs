@@ -83,6 +83,31 @@ public class MockupsPrintfulPruebas
     }
 
     [Fact]
+    public async Task ElCuerpoRechazadoSeRegistraSinSaltosDeLineaNiControles()
+    {
+        var log = new RegistroFalso();
+        var m = new Manejador(_ => Json("uno\r\nfalso\tdos\u001b[31m\u0085\u2028\u202Efin", HttpStatusCode.BadRequest));
+
+        await Assert.ThrowsAsync<ExcepcionCasoDeUso>(() => Crear(m, log: log).CrearTareaMockupAsync(Pedido, default));
+
+        Assert.EndsWith("cuerpo: uno  falso dos [31m   fin", Assert.Single(log.Entradas).Mensaje);
+    }
+
+    [Theory]
+    [InlineData("HTTPS://x.test/a.png")]
+    [InlineData("Http://x.test/a.png")]
+    [InlineData("//x.test/a.png")]
+    public async Task LaConsultaSeQuitaSinImportarMayusculasNiEsquema(string url)
+    {
+        var proveedor = Crear(new Manejador(_ => Json(
+            $$"""{"data":[{"id":1,"status":"failed","failure_reasons":[{"type":"t","detail":"ver {{url}}?sig=secreto fin"}]}]}""")));
+
+        var r = await proveedor.ConsultarTareaMockupAsync("1", default);
+
+        Assert.Equal($"t: ver {url} fin", r!.Motivo);
+    }
+
+    [Fact]
     public async Task CrearEnviaElProductoLasVariantesLaColocacionYLaCapaConElArte()
     {
         var m = new Manejador(_ => Json("""{"data":[{"id":4242,"status":"pending"}]}"""));
@@ -145,6 +170,44 @@ public class MockupsPrintfulPruebas
 
         Assert.Equal(esperado, r!.Estado);
         Assert.Contains("message", r.Motivo);
+    }
+
+    [Fact]
+    public async Task LosMotivosDeFalloSeLeenComoTipoYDetalleSinLaConsultaDeLasUrls()
+    {
+        var proveedor = Crear(new Manejador(_ => Json("""
+            {"data":[{"id":1,"status":"failed","failure_reasons":[
+              {"type":"validacion","detail":"No se pudo leer https://x.test/a.png?sig=secreto"},{"type":"otro"}]}]}
+            """)));
+
+        var r = await proveedor.ConsultarTareaMockupAsync("1", default);
+
+        Assert.Equal("validacion: No se pudo leer https://x.test/a.png; otro", r!.Motivo);
+    }
+
+    [Fact]
+    public async Task UnMotivoQueAgotaElTiempoDeLaExpresionRegularSeOmiteSinRomperLaConsulta()
+    {
+        // Muchos inicios de URL sin "?" ni espacios: coste cuadrático, muy por encima del límite de 1 s.
+        var detalle = string.Concat(Enumerable.Repeat("http://", 200_000));
+        var proveedor = Crear(new Manejador(_ => Json(
+            $$"""{"data":[{"id":1,"status":"failed","failure_reasons":[{"type":"lento","detail":"{{detalle}}"},{"type":"otro"}]}]}""")));
+
+        var r = await proveedor.ConsultarTareaMockupAsync("1", default);
+
+        Assert.Equal(EstadoMockupProveedor.Fallida, r!.Estado);
+        Assert.Equal("motivo omitido: no se pudo depurar a tiempo; otro", r.Motivo);
+    }
+
+    [Fact]
+    public async Task LaUrlDeEjemploDeLaDocumentacionSeDescargaConLosHostsPorOmision()
+    {
+        var m = new Manejador(_ => new(HttpStatusCode.OK) { Content = new ByteArrayContent([1]) });
+
+        var url = new Uri("https://printful-upload.s3-accelerate.amazonaws.com/tmp/abc/mockup.png");
+
+        Assert.Equal([1], await Crear(m).DescargarImagenAsync(url, 10, default));
+        Assert.Null(await Crear(m).DescargarImagenAsync(new Uri("https://otro.s3-accelerate.amazonaws.com/a.png"), 10, default));
     }
 
     [Fact]
