@@ -22,7 +22,7 @@ public sealed partial class ProveedorImpresionPrintful(
     private readonly OpcionesPrintful _opciones = opciones.Value;
     private readonly OpcionesMockups _mockups = mockups ?? new OpcionesMockups();
 
-    // Mockups (HU-21): rutas y campos de Printful v2 SIN verificar con token real ([MANUAL]); ver specs/021-mockups-asincronos/research.md.
+    // Mockups (HU-21): crear, consultar y descargar verificados con Printful v2 real el 30-nov-2026; ver specs/021-mockups-asincronos/investigacion.md.
     public async Task<string> CrearTareaMockupAsync(SolicitudMockup solicitud, CancellationToken cancelacion)
     {
         var cuerpo = new

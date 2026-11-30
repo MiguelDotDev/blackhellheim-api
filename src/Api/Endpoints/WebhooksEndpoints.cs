@@ -40,7 +40,7 @@ public static class WebhooksEndpoints
                 if (cuerpo is null)
                     return Error(new(TipoError.ArchivoDemasiadoGrande, "webhook_demasiado_grande", "El cuerpo supera 1 MB.", null, Id()));
 
-                // El nombre real de la cabecera de firma está sin verificar: se registran todas para confirmarlo.
+                // Se registran los nombres (nunca los valores) para diagnosticar un cambio de cabecera.
                 registro.LogInformation("Webhook printful: cabeceras recibidas [{Cabeceras}]; firma leída de «{Usada}».",
                     string.Join(", ", h.Request.Headers.Keys), o.CabeceraFirma);
 
@@ -61,7 +61,7 @@ public static class WebhooksEndpoints
                 op.Parameters ??= [];
                 op.Parameters.Add(new Microsoft.OpenApi.OpenApiParameter
                 {
-                    Name = "X-Printful-Signature", In = Microsoft.OpenApi.ParameterLocation.Header, Required = true,
+                    Name = "x-pf-webhook-signature", In = Microsoft.OpenApi.ParameterLocation.Header, Required = true,
                     Schema = new Microsoft.OpenApi.OpenApiSchema { Type = Microsoft.OpenApi.JsonSchemaType.String }
                 });
                 return Task.CompletedTask;
