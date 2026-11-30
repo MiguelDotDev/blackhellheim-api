@@ -1,8 +1,10 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using BlackHellHeim.Aplicacion.Comun.Correlacion;
 using BlackHellHeim.Aplicacion.Comun.Errores;
+using BlackHellHeim.Aplicacion.Comun.Registro;
 using BlackHellHeim.Aplicacion.Impresion;
 using BlackHellHeim.Aplicacion.Mockups;
 using Microsoft.Extensions.Caching.Memory;
@@ -12,7 +14,7 @@ using Microsoft.Extensions.Options;
 namespace BlackHellHeim.Infraestructura.Printful;
 
 /// <summary>Adaptador HTTP de la API v2 de catálogo de Printful (rutas verificadas el 2026-11-11, T002).</summary>
-public sealed class ProveedorImpresionPrintful(
+public sealed partial class ProveedorImpresionPrintful(
     HttpClient http, IOptions<OpcionesPrintful> opciones, IMemoryCache cache, TimeProvider reloj, IContextoEjecucion contexto,
     OpcionesMockups? mockups = null, ILogger<ProveedorImpresionPrintful>? log = null)
     : IProveedorImpresion
@@ -62,7 +64,7 @@ public sealed class ProveedorImpresionPrintful(
             _ => EstadoMockupProveedor.Pendiente
         };
         var motivo = t.TryGetProperty("failure_reasons", out var f) && f.ValueKind is JsonValueKind.Array or JsonValueKind.Object
-            ? f.GetRawText() : null;
+            ? MotivoLegible(f) : null;
         var mockups = new List<MockupGenerado>();
         if (t.TryGetProperty("catalog_variant_mockups", out var porVariante) && porVariante.ValueKind == JsonValueKind.Array)
         {
@@ -79,6 +81,32 @@ public sealed class ProveedorImpresionPrintful(
         }
 
         return new ResultadoTareaMockup(tareaId, estado, motivo, mockups);
+    }
+
+    /// <summary>"tipo: detalle; ..." a partir de failure_reasons[{type,detail}]; si no tienen esa forma, el JSON crudo.</summary>
+    private static string MotivoLegible(JsonElement f)
+    {
+        // El detalle puede repetir la URL enviada: se quita la consulta para no persistir firmas ni tokens.
+        var partes = (f.ValueKind == JsonValueKind.Array ? f.EnumerateArray().ToList() : [f])
+            .Select(r => Texto(r, "type") is { Length: > 0 } tipo ? $"{tipo}: {Texto(r, "detail")}".TrimEnd(' ', ':') : r.GetRawText())
+            .Select(QuitarConsultas);
+        return string.Join("; ", partes);
+    }
+
+    // Parte de "//": cubre cualquier esquema (en mayúsculas o no) y las URL sin esquema.
+    [GeneratedRegex(@"(//[^\s""'?]+)\?[^\s""']*", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UrlConConsulta();
+
+    private static string QuitarConsultas(string texto)
+    {
+        try
+        {
+            return UrlConConsulta().Replace(texto, "$1");
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return "motivo omitido: no se pudo depurar a tiempo"; // sin depurar no se persiste: puede llevar firmas
+        }
     }
 
     public async Task<byte[]?> DescargarImagenAsync(Uri url, long maxBytes, CancellationToken cancelacion)
@@ -279,7 +307,7 @@ public sealed class ProveedorImpresionPrintful(
     {
         var texto = await respuesta.Content.ReadAsStringAsync(cancelacion);
         log?.LogWarning("Printful rechazó la llamada de tienda: HTTP {Codigo}, cuerpo: {Cuerpo}",
-            (int)respuesta.StatusCode, texto.Length > 500 ? texto[..500] : texto);
+            (int)respuesta.StatusCode, TextoRegistro.Limpiar(texto, 500));
     }
 
     private ExcepcionCasoDeUso Fallo() => new(ErrorUniforme.ProveedorFallo(contexto.IdCorrelacion));
