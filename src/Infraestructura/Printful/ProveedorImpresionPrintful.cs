@@ -4,6 +4,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using BlackHellHeim.Aplicacion.Comun.Correlacion;
 using BlackHellHeim.Aplicacion.Comun.Errores;
+using BlackHellHeim.Aplicacion.Comun.Registro;
 using BlackHellHeim.Aplicacion.Impresion;
 using BlackHellHeim.Aplicacion.Mockups;
 using Microsoft.Extensions.Caching.Memory;
@@ -92,7 +93,8 @@ public sealed partial class ProveedorImpresionPrintful(
         return string.Join("; ", partes);
     }
 
-    [GeneratedRegex(@"(https?://[^\s""'?]+)\?[^\s""']*", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    // Parte de "//": cubre cualquier esquema (en mayúsculas o no) y las URL sin esquema.
+    [GeneratedRegex(@"(//[^\s""'?]+)\?[^\s""']*", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
     private static partial Regex UrlConConsulta();
 
     private static string QuitarConsultas(string texto)
@@ -305,7 +307,7 @@ public sealed partial class ProveedorImpresionPrintful(
     {
         var texto = await respuesta.Content.ReadAsStringAsync(cancelacion);
         log?.LogWarning("Printful rechazó la llamada de tienda: HTTP {Codigo}, cuerpo: {Cuerpo}",
-            (int)respuesta.StatusCode, texto.Length > 500 ? texto[..500] : texto);
+            (int)respuesta.StatusCode, TextoRegistro.Limpiar(texto, 500));
     }
 
     private ExcepcionCasoDeUso Fallo() => new(ErrorUniforme.ProveedorFallo(contexto.IdCorrelacion));

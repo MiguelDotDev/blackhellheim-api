@@ -83,6 +83,31 @@ public class MockupsPrintfulPruebas
     }
 
     [Fact]
+    public async Task ElCuerpoRechazadoSeRegistraSinSaltosDeLineaNiControles()
+    {
+        var log = new RegistroFalso();
+        var m = new Manejador(_ => Json("uno\r\nfalso\tdos\u001b[31m\u0085\u2028\u202Efin", HttpStatusCode.BadRequest));
+
+        await Assert.ThrowsAsync<ExcepcionCasoDeUso>(() => Crear(m, log: log).CrearTareaMockupAsync(Pedido, default));
+
+        Assert.EndsWith("cuerpo: uno  falso dos [31m   fin", Assert.Single(log.Entradas).Mensaje);
+    }
+
+    [Theory]
+    [InlineData("HTTPS://x.test/a.png")]
+    [InlineData("Http://x.test/a.png")]
+    [InlineData("//x.test/a.png")]
+    public async Task LaConsultaSeQuitaSinImportarMayusculasNiEsquema(string url)
+    {
+        var proveedor = Crear(new Manejador(_ => Json(
+            $$"""{"data":[{"id":1,"status":"failed","failure_reasons":[{"type":"t","detail":"ver {{url}}?sig=secreto fin"}]}]}""")));
+
+        var r = await proveedor.ConsultarTareaMockupAsync("1", default);
+
+        Assert.Equal($"t: ver {url} fin", r!.Motivo);
+    }
+
+    [Fact]
     public async Task CrearEnviaElProductoLasVariantesLaColocacionYLaCapaConElArte()
     {
         var m = new Manejador(_ => Json("""{"data":[{"id":4242,"status":"pending"}]}"""));

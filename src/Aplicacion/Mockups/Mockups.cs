@@ -3,6 +3,7 @@ using BlackHellHeim.Aplicacion.Arte;
 using BlackHellHeim.Aplicacion.Comun.CasosDeUso;
 using BlackHellHeim.Aplicacion.Comun.Correlacion;
 using BlackHellHeim.Aplicacion.Comun.Errores;
+using BlackHellHeim.Aplicacion.Comun.Registro;
 using BlackHellHeim.Aplicacion.Disenos;
 using BlackHellHeim.Aplicacion.Impresion;
 using BlackHellHeim.Aplicacion.Precios;
@@ -156,7 +157,7 @@ public sealed class ManejadorFinalizarTareaMockup(
 
         if (remota.Estado == EstadoMockupProveedor.Fallida)
         {
-            advertencias.Advertir($"Printful cerró la tarea de mockups como fallida: mockups {remota.Mockups.Count}, motivos {Truncar(remota.Motivo)}");
+            advertencias.Advertir($"Printful cerró la tarea de mockups como fallida: mockups {remota.Mockups.Count}, motivos {TextoRegistro.Limpiar(remota.Motivo, 300)}");
             return await Fallar(tarea, string.IsNullOrWhiteSpace(remota.Motivo) ? "Printful reportó un fallo." : "Printful reportó un fallo: " + remota.Motivo, ahora, cancelacion);
         }
 
@@ -184,7 +185,7 @@ public sealed class ManejadorFinalizarTareaMockup(
                     || !opciones.HostsDescargaPermitidos.Contains(m.Url.Host, StringComparer.OrdinalIgnoreCase))
                 .Select(m => m.Url.Host).Distinct().ToList();
             advertencias.Advertir(
-                $"Printful no dejó imágenes válidas: estado {remota.Estado}, mockups {remota.Mockups.Count}, variante desconocida {sinVariante}, sin imagen válida {sinImagen}, hosts rechazados [{string.Join(',', hostsRechazados)}], motivos {Truncar(remota.Motivo)}");
+                $"Printful no dejó imágenes válidas: estado {remota.Estado}, mockups {remota.Mockups.Count}, variante desconocida {sinVariante}, sin imagen válida {sinImagen}, hosts rechazados [{TextoRegistro.Limpiar(string.Join(',', hostsRechazados), 500)}], motivos {TextoRegistro.Limpiar(remota.Motivo, 300)}");
             var detalle = string.IsNullOrWhiteSpace(remota.Motivo) ? "" : " " + remota.Motivo;
             return await Fallar(tarea, "Printful no devolvió imágenes válidas." + detalle, ahora, cancelacion);
         }
@@ -199,8 +200,6 @@ public sealed class ManejadorFinalizarTareaMockup(
         await repositorio.FallarAsync(t.Id, TareaMockup.RecortarMotivo(motivo), ahora, c);
         return Exito(EstadoTareaMockup.Fallida);
     }
-
-    private static string Truncar(string? t) => t is null ? "" : t.Length > 300 ? t[..300] : t;
 
     private static ResultadoCasoDeUso<EstadoTareaMockup> Exito(EstadoTareaMockup e) => ResultadoCasoDeUso<EstadoTareaMockup>.Exito(e);
 

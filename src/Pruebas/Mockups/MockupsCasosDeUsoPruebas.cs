@@ -246,6 +246,21 @@ public class MockupsCasosDeUsoPruebas
         if (estado == EstadoMockupProveedor.Completada) Assert.Contains("evil.test", mensaje);
     }
 
+    [Theory]
+    [InlineData(EstadoMockupProveedor.Completada)]
+    [InlineData(EstadoMockupProveedor.Fallida)]
+    public async Task ElWarningDeMockupsVaEnUnaLineaYRecortaLosMotivos(EstadoMockupProveedor estado)
+    {
+        var e = new EscenarioMockups();
+        var t = await e.PedirOkAsync();
+        e.Proveedor.Remotas["task-1"] = new("task-1", estado, "uno\r\nfalso\u001b\u2028" + new string('x', 400), []);
+
+        await e.Finalizar.Handle(new FinalizarTareaMockupComando(t.Id), default);
+
+        var mensaje = Assert.Single(e.Advertencias.Mensajes);
+        Assert.EndsWith("motivos uno  falso  " + new string('x', 288), mensaje);
+    }
+
     [Fact]
     public async Task FinalizarUnaTareaInexistenteEsNoEncontrado()
     {
