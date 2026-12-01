@@ -1,4 +1,5 @@
 using BlackHellHeim.Dominio.Autenticacion;
+using BlackHellHeim.Dominio.Carritos;
 using BlackHellHeim.Dominio.Disenos;
 using BlackHellHeim.Dominio.Mockups;
 using BlackHellHeim.Dominio.Precios;
@@ -27,6 +28,9 @@ public class ContextoBlackHellHeim(DbContextOptions<ContextoBlackHellHeim> opcio
     public DbSet<EventoWebhook> EventosWebhook => Set<EventoWebhook>();
     public DbSet<TareaMockup> TareasMockup => Set<TareaMockup>();
     public DbSet<ImagenMockup> ImagenesMockup => Set<ImagenMockup>();
+
+    public DbSet<Carrito> Carritos => Set<Carrito>();
+    public DbSet<LineaCarrito> LineasCarrito => Set<LineaCarrito>();
 
     protected override void OnModelCreating(ModelBuilder constructor)
     {
