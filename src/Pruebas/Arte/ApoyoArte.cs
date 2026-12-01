@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using BlackHellHeim.Aplicacion.Arte;
 using BlackHellHeim.Aplicacion.Comun.Correlacion;
 using BlackHellHeim.Dominio.Disenos;
@@ -41,7 +42,7 @@ internal static class OpcionesPequenas
 
 internal sealed class AlmacenEnMemoria : IAlmacenArchivos
 {
-    public Dictionary<string, byte[]> Blobs { get; } = [];
+    public ConcurrentDictionary<string, byte[]> Blobs { get; } = []; // concurrente: las finalizaciones simultáneas guardan a la vez
     public bool Falla { get; set; }
 
     public async Task<Uri> GuardarAsync(string nombre, string tipoContenido, Stream contenido, CancellationToken cancelacion)
@@ -57,7 +58,7 @@ internal sealed class AlmacenEnMemoria : IAlmacenArchivos
 
     public Task EliminarAsync(string nombre, CancellationToken cancelacion)
     {
-        Blobs.Remove(nombre);
+        Blobs.TryRemove(nombre, out _);
         return Task.CompletedTask;
     }
 }

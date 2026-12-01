@@ -170,11 +170,15 @@ public class CarritosSqlServerPruebas(ContenedorSqlServer sql)
     }
 
     // --- De extremo a extremo con el repositorio real ---
-    private (IAsyncDisposable F, HttpClient C) Cliente(Escenario e)
+    private (IAsyncDisposable F, HttpClient C) Cliente(Escenario e, BlackHellHeim.Aplicacion.Impresion.IProveedorImpresion? impresion = null)
     {
         var proveedor = new ProveedorTipoCambioFalso { Tasa = new TasaProveedor(ServicioTipoCambio.Hoy(TimeProvider.System), 18m) };
         var f = FabricaApiPruebas.Con(e.Cadena).WithWebHostBuilder(b =>
-            b.ConfigureServices(s => s.Replace(ServiceDescriptor.Singleton<IProveedorTipoCambio>(proveedor))));
+            b.ConfigureServices(s =>
+            {
+                s.Replace(ServiceDescriptor.Singleton<IProveedorTipoCambio>(proveedor));
+                if (impresion is not null) s.Replace(ServiceDescriptor.Singleton(impresion));
+            }));
         var c = f.CreateClient();
         using var ambito = f.Services.CreateScope();
         var token = ambito.ServiceProvider.GetRequiredService<IEmisorTokens>()
@@ -205,6 +209,50 @@ public class CarritosSqlServerPruebas(ContenedorSqlServer sql)
         });
         Assert.Equal(3, await sql.ConsultarEscalarAsync<int>(e.Cadena, "SELECT SUM(CAST(Cantidad AS int)) FROM dbo.LineasCarrito"));
         Assert.Equal(1, await sql.ConsultarEscalarAsync<int>(e.Cadena, "SELECT COUNT(*) FROM dbo.Carritos"));
+    }
+
+    // --- Cotizar envío (HU-26) con el repositorio real y Printful doble ---
+    [Fact]
+    public async Task CotizarEnvioTraduceLasParejasAIdsDePrintfulYRechazaLasInvalidasConSqlServerReal()
+    {
+        var e = await PrepararAsync();
+        var printful = new BlackHellHeim.Pruebas.Dobles.ProveedorEnviosFalso();
+        var (f, c) = Cliente(e, printful);
+        await using var _ = f;
+        var domicilio = new { estado = "Jalisco", ciudad = "Guadalajara", codigoPostal = "44100" };
+
+        var ok = await c.PostAsJsonAsync("/envios/cotizar", new
+        {
+            domicilio,
+            lineas = new object[]
+            {
+                new { disenoSlug = "calavera", varianteId = e.Compartida.Id, cantidad = 2 },
+                new { disenoSlug = "lobo", varianteId = e.Compartida.Id, cantidad = 1 }, // mismo varianteId, otro diseño: otra línea
+                new { disenoSlug = "lobo", varianteId = e.SoloLobo.Id, cantidad = 3 }
+            }
+        });
+        var ajena = await c.PostAsJsonAsync("/envios/cotizar", new
+        {
+            domicilio, lineas = new[] { new { disenoSlug = "calavera", varianteId = e.SoloLobo.Id, cantidad = 1 } }
+        });
+        await EjecutarAsync(e.Cadena, "UPDATE dbo.Disenos SET Estado = 'Archivado' WHERE Slug = 'lobo'");
+        var archivado = await c.PostAsJsonAsync("/envios/cotizar", new
+        {
+            domicilio, lineas = new[] { new { disenoSlug = "lobo", varianteId = e.Compartida.Id, cantidad = 1 } }
+        });
+
+        Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        var metodo = (await Json(ok))[0];
+        Assert.Equal(JsonValueKind.Number, metodo.GetProperty("costoMxn").ValueKind);
+        Assert.True(metodo.GetProperty("costoMxn").GetInt32() > 0);
+        var solicitud = Assert.Single(printful.Solicitudes);
+        Assert.Equal("44100", solicitud.CodigoPostal);
+        Assert.Equal(
+            [(e.Compartida.PrintfulVarianteId, 1), (e.Compartida.PrintfulVarianteId, 2), (e.SoloLobo.PrintfulVarianteId, 3)],
+            solicitud.Lineas.Select(l => (l.VarianteIdProveedor, l.Cantidad)).OrderBy(l => l.VarianteIdProveedor).ThenBy(l => l.Cantidad));
+        Assert.Equal(HttpStatusCode.BadRequest, ajena.StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, archivado.StatusCode);
+        Assert.Single(printful.Solicitudes); // los rechazos no llegaron a Printful
     }
 
     [Fact]

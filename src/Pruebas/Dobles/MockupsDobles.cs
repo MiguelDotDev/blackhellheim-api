@@ -141,6 +141,7 @@ public sealed class ProveedorMockupsFalso : IProveedorImpresion
     public Task<IReadOnlyList<ProductoPrintfulDto>> ListarProductosAsync(string c, int p, int t, CancellationToken x) => throw new NotSupportedException();
     public Task<ProductoPrintfulDto?> ObtenerProductoAsync(int id, CancellationToken x) => throw new NotSupportedException();
     public Task<IReadOnlyList<VariantePrintfulDto>?> ListarVariantesAsync(int id, string t, string p, CancellationToken x) => throw new NotSupportedException();
+    public Task<IReadOnlyList<TarifaProveedor>> CotizarEnvioAsync(SolicitudCotizacion s, CancellationToken c) => throw new NotSupportedException();
 }
 
 public sealed class AdvertenciasMockupsFalsas : BlackHellHeim.Aplicacion.Precios.IAdvertencias
