@@ -1,25 +1,28 @@
 using System.Net;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using BlackHellHeim.Aplicacion.Comun.Correlacion;
 using BlackHellHeim.Aplicacion.Comun.Errores;
+using BlackHellHeim.Aplicacion.Comun.Registro;
 using BlackHellHeim.Aplicacion.Impresion;
 using BlackHellHeim.Aplicacion.Mockups;
 using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 namespace BlackHellHeim.Infraestructura.Printful;
 
 /// <summary>Adaptador HTTP de la API v2 de catálogo de Printful (rutas verificadas el 2026-11-11, T002).</summary>
-public sealed class ProveedorImpresionPrintful(
+public sealed partial class ProveedorImpresionPrintful(
     HttpClient http, IOptions<OpcionesPrintful> opciones, IMemoryCache cache, TimeProvider reloj, IContextoEjecucion contexto,
-    OpcionesMockups? mockups = null)
+    OpcionesMockups? mockups = null, ILogger<ProveedorImpresionPrintful>? log = null)
     : IProveedorImpresion
 {
     private readonly OpcionesPrintful _opciones = opciones.Value;
     private readonly OpcionesMockups _mockups = mockups ?? new OpcionesMockups();
 
-    // Mockups (HU-21): rutas y campos de Printful v2 SIN verificar con token real ([MANUAL]); ver specs/021-mockups-asincronos/research.md.
+    // Mockups (HU-21): crear, consultar y descargar verificados con Printful v2 real el 30-nov-2026; ver specs/021-mockups-asincronos/investigacion.md.
     public async Task<string> CrearTareaMockupAsync(SolicitudMockup solicitud, CancellationToken cancelacion)
     {
         var cuerpo = new
@@ -41,7 +44,7 @@ public sealed class ProveedorImpresionPrintful(
                 }
             })
         };
-        var raiz = await ObtenerAsync("/v2/mockup-tasks", cancelacion, HttpMethod.Post, System.Net.Http.Json.JsonContent.Create(cuerpo));
+        var raiz = await ObtenerAsync("/v2/mockup-tasks", cancelacion, HttpMethod.Post, System.Net.Http.Json.JsonContent.Create(cuerpo), deTienda: true);
         var primero = raiz is null ? default : Datos(raiz.Value).FirstOrDefault();
         var id = primero.ValueKind == JsonValueKind.Object && primero.TryGetProperty("id", out var i)
             ? i.ValueKind == JsonValueKind.String ? i.GetString() : i.ValueKind == JsonValueKind.Number ? i.GetRawText() : null
@@ -51,7 +54,7 @@ public sealed class ProveedorImpresionPrintful(
 
     public async Task<ResultadoTareaMockup?> ConsultarTareaMockupAsync(string tareaId, CancellationToken cancelacion)
     {
-        var raiz = await ObtenerAsync($"/v2/mockup-tasks?id={Uri.EscapeDataString(tareaId)}", cancelacion);
+        var raiz = await ObtenerAsync($"/v2/mockup-tasks?id={Uri.EscapeDataString(tareaId)}", cancelacion, deTienda: true);
         var t = raiz is null ? default : Datos(raiz.Value).FirstOrDefault();
         if (t.ValueKind != JsonValueKind.Object) return null;
         var estado = Texto(t, "status").ToLowerInvariant() switch
@@ -61,7 +64,7 @@ public sealed class ProveedorImpresionPrintful(
             _ => EstadoMockupProveedor.Pendiente
         };
         var motivo = t.TryGetProperty("failure_reasons", out var f) && f.ValueKind is JsonValueKind.Array or JsonValueKind.Object
-            ? f.GetRawText() : null;
+            ? MotivoLegible(f) : null;
         var mockups = new List<MockupGenerado>();
         if (t.TryGetProperty("catalog_variant_mockups", out var porVariante) && porVariante.ValueKind == JsonValueKind.Array)
         {
@@ -78,6 +81,32 @@ public sealed class ProveedorImpresionPrintful(
         }
 
         return new ResultadoTareaMockup(tareaId, estado, motivo, mockups);
+    }
+
+    /// <summary>"tipo: detalle; ..." a partir de failure_reasons[{type,detail}]; si no tienen esa forma, el JSON crudo.</summary>
+    private static string MotivoLegible(JsonElement f)
+    {
+        // El detalle puede repetir la URL enviada: se quita la consulta para no persistir firmas ni tokens.
+        var partes = (f.ValueKind == JsonValueKind.Array ? f.EnumerateArray().ToList() : [f])
+            .Select(r => Texto(r, "type") is { Length: > 0 } tipo ? $"{tipo}: {Texto(r, "detail")}".TrimEnd(' ', ':') : r.GetRawText())
+            .Select(QuitarConsultas);
+        return string.Join("; ", partes);
+    }
+
+    // Parte de "//": cubre cualquier esquema (en mayúsculas o no) y las URL sin esquema.
+    [GeneratedRegex(@"(//[^\s""'?]+)\?[^\s""']*", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex UrlConConsulta();
+
+    private static string QuitarConsultas(string texto)
+    {
+        try
+        {
+            return UrlConConsulta().Replace(texto, "$1");
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return "motivo omitido: no se pudo depurar a tiempo"; // sin depurar no se persiste: puede llevar firmas
+        }
     }
 
     public async Task<byte[]?> DescargarImagenAsync(Uri url, long maxBytes, CancellationToken cancelacion)
@@ -122,12 +151,17 @@ public sealed class ProveedorImpresionPrintful(
         string categoria, int pagina, int tamano, CancellationToken cancelacion) =>
         Cacheado($"productos|{categoria}|{pagina}|{tamano}", async () =>
         {
-            // Printful pagina con limit/offset; el filtro de categoría se resuelve por nombre de tipo.
-            var raiz = await ObtenerAsync($"/v2/catalog-products?limit={tamano}&offset={(pagina - 1) * tamano}", cancelacion);
+            // "playeras" y los ids numéricos se filtran en Printful (category_ids), antes de paginar.
+            var ids = categoria.Equals("playeras", StringComparison.OrdinalIgnoreCase)
+                ? string.Join(',', _opciones.CategoriasPlayeras)
+                : categoria.All(c => char.IsAsciiDigit(c) || c == ',') ? categoria : null;
+            var ruta = $"/v2/catalog-products?limit={tamano}&offset={(pagina - 1) * tamano}"
+                + (ids is null ? "" : $"&category_ids={ids}");
+            var raiz = await ObtenerAsync(ruta, cancelacion);
             if (raiz is null) return [];
-            var filtro = categoria.ToLowerInvariant();
+            // shortcut: texto libre se filtra en memoria tras paginar (puede dar páginas vacías); usar ids de categoría.
             return (IReadOnlyList<ProductoPrintfulDto>)Datos(raiz.Value).Select(Producto)
-                .Where(p => filtro == "playeras" ? EsPlayera(p) : p.Tipo.Contains(filtro, StringComparison.OrdinalIgnoreCase))
+                .Where(p => ids is not null || p.Tipo.Contains(categoria, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         });
 
@@ -176,10 +210,6 @@ public sealed class ProveedorImpresionPrintful(
         return resultado;
     }
 
-    private static bool EsPlayera(ProductoPrintfulDto p) =>
-        p.Tipo.Contains("t-shirt", StringComparison.OrdinalIgnoreCase) || p.Nombre.Contains("t-shirt", StringComparison.OrdinalIgnoreCase)
-        || p.Tipo.Contains("tee", StringComparison.OrdinalIgnoreCase);
-
     private static bool DisponiblePara(JsonElement disponibilidad, string tecnica, string[] regiones) =>
         disponibilidad.TryGetProperty("techniques", out var tecnicas)
         && tecnicas.EnumerateArray().Any(t =>
@@ -225,7 +255,7 @@ public sealed class ProveedorImpresionPrintful(
     }
 
     /// <summary>GET autenticado. Null en 404; el resto de fallos se traducen a errores uniformes sin exponer el token.</summary>
-    private async Task<JsonElement?> ObtenerAsync(string ruta, CancellationToken cancelacion, HttpMethod? metodo = null, HttpContent? cuerpo = null)
+    private async Task<JsonElement?> ObtenerAsync(string ruta, CancellationToken cancelacion, HttpMethod? metodo = null, HttpContent? cuerpo = null, bool deTienda = false)
     {
         if (string.IsNullOrWhiteSpace(_opciones.Token))
         {
@@ -234,6 +264,7 @@ public sealed class ProveedorImpresionPrintful(
 
         using var solicitud = new HttpRequestMessage(metodo ?? HttpMethod.Get, new Uri(new Uri(_opciones.UrlBase), ruta)) { Content = cuerpo };
         solicitud.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _opciones.Token);
+        if (deTienda && !string.IsNullOrWhiteSpace(_opciones.IdTienda)) solicitud.Headers.Add("X-PF-Store-Id", _opciones.IdTienda);
         HttpResponseMessage respuesta;
         try
         {
@@ -250,6 +281,7 @@ public sealed class ProveedorImpresionPrintful(
 
         using (respuesta)
         {
+            if (deTienda && (int)respuesta.StatusCode >= 400) await RegistrarRechazoAsync(respuesta, cancelacion);
             if (respuesta.StatusCode == HttpStatusCode.NotFound) return null;
             if (respuesta.StatusCode == HttpStatusCode.TooManyRequests)
             {
@@ -268,6 +300,14 @@ public sealed class ProveedorImpresionPrintful(
                 throw Fallo();
             }
         }
+    }
+
+    /// <summary>Warning con código y primeros 500 caracteres del cuerpo; nunca cabeceras ni token.</summary>
+    private async Task RegistrarRechazoAsync(HttpResponseMessage respuesta, CancellationToken cancelacion)
+    {
+        var texto = await respuesta.Content.ReadAsStringAsync(cancelacion);
+        log?.LogWarning("Printful rechazó la llamada de tienda: HTTP {Codigo}, cuerpo: {Cuerpo}",
+            (int)respuesta.StatusCode, TextoRegistro.Limpiar(texto, 500));
     }
 
     private ExcepcionCasoDeUso Fallo() => new(ErrorUniforme.ProveedorFallo(contexto.IdCorrelacion));

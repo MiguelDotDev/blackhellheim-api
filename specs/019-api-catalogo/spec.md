@@ -23,6 +23,8 @@
 1. **Dado** un slug publicado, **cuando** lo consulto, **entonces** recibo descripción, imágenes, colores (con código), tallas por color, precio por variante y disponibilidad.
 2. Slug inexistente, en borrador o archivado → 404.
 3. Sin precios inventados: el precio viene del motor (HU-20); el cliente nunca lo envía.
+4. **Dado** el detalle, **entonces** cada variante trae `varianteId` (id interno de `Variante`).
+5. **Dados** mockups generados (HU-21), **entonces** `imagenesPorColor` trae `{color, posicion, url}` solo de la última tarea `Completada`, solo de colores con variante activa (sin distinguir mayúsculas) y con el nombre de color de la variante; si no hay, `[]`.
 
 ### Casos límite
 Diseño sin variantes activas (no listado); una sola talla; precios iguales al ordenar (desempate por id); búsqueda con caracteres especiales o SQL (parametrizada); texto muy largo (>100 → 400); acentos y mayúsculas (búsqueda insensible).
@@ -35,6 +37,8 @@ Diseño sin variantes activas (no listado); una sola talla; precios iguales al o
 - **RF-005** Respuestas cacheables: `ETag`/`Cache-Control: public, max-age=60`.
 - **RF-006** Contrato OpenAPI previo y pruebas de éxito, error y validación.
 - **RF-007** Consultas con proyección directa (sin cargar grafos completos) e índices necesarios (migración si hace falta).
+- **RF-008** El detalle expone `varianteId` por variante. Como una variante puede pertenecer a varios diseños, no identifica por sí sola la playera.
+- **RF-009** El detalle expone `imagenesPorColor` (escenario 5); `imagenes` no cambia y el listado no consulta mockups.
 
 ## Criterios de éxito
 - **CE-001** Listado de 12 elementos con 1000 diseños responde en <300 ms en local.
