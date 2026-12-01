@@ -89,23 +89,33 @@ public sealed class RepositorioCarritosEnMemoria : IRepositorioCarritos
         Carritos.Remove(usuarioId);
         return Task.CompletedTask;
     }
+
+    /// <summary>Id de Printful de cada variante falsa; por omisión 1000 + orden de alta.</summary>
+    public Dictionary<Guid, int> IdsProveedor { get; } = [];
+
+    public Task<IReadOnlyDictionary<Guid, int>> IdsProveedorAsync(IReadOnlyCollection<Guid> varianteIds, CancellationToken cancelacion) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, int>>(varianteIds.Where(Variantes.ContainsKey)
+            .ToDictionary(id => id, id => IdsProveedor.TryGetValue(id, out var p) ? p : 1000 + Variantes.Keys.ToList().IndexOf(id)));
 }
 
 /// <summary>Motor de precios falso: precio final = costo base × 20; sin tipo de cambio devuelve null (el llamador responde 503).</summary>
 public sealed class CalculadoraPreciosFalsa : ICalculadoraPrecios
 {
     public bool HayTipoCambio { get; set; } = true;
+    public decimal TipoCambio { get; set; } = 20m;
+    public decimal Colchon { get; set; }
     public int Preparaciones { get; private set; }
 
     public Task<ICalculoDePrecios?> PrepararAsync(CancellationToken cancelacion)
     {
         Preparaciones++;
-        return Task.FromResult<ICalculoDePrecios?>(HayTipoCambio ? new Calculo() : null);
+        return Task.FromResult<ICalculoDePrecios?>(HayTipoCambio ? new Calculo(this) : null);
     }
 
-    private sealed class Calculo : ICalculoDePrecios
+    private sealed class Calculo(CalculadoraPreciosFalsa f) : ICalculoDePrecios
     {
         public DesglosePrecioDto Calcular(decimal costoBaseUsd) =>
-            new(costoBaseUsd, 0m, 20m, new DateOnly(2026, 12, 1), false, 0m, 0m, 0m, costoBaseUsd * 20m, costoBaseUsd * 20m, costoBaseUsd * 20m);
+            new(costoBaseUsd, 0m, f.TipoCambio, new DateOnly(2026, 12, 1), false, f.Colchon, 0m, 0m,
+                costoBaseUsd * 20m, costoBaseUsd * 20m, costoBaseUsd * 20m);
     }
 }

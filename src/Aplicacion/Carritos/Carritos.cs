@@ -74,6 +74,9 @@ public interface IRepositorioCarritos
     Task<IReadOnlyList<DetalleLinea>> DetallarAsync(IReadOnlyCollection<(Guid DisenoId, Guid VarianteId)> pares, CancellationToken cancelacion);
 
     Task VaciarAsync(Guid usuarioId, CancellationToken cancelacion);
+
+    /// <summary>Id de la variante en el catálogo de Printful, por id local (para cotizar envíos; HU-26).</summary>
+    Task<IReadOnlyDictionary<Guid, int>> IdsProveedorAsync(IReadOnlyCollection<Guid> varianteIds, CancellationToken cancelacion);
 }
 
 // --- Casos de uso ---
