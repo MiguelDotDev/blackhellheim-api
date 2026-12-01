@@ -66,6 +66,57 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                     b.ToTable("TokensRefresco", "dbo");
                 });
 
+            modelBuilder.Entity("BlackHellHeim.Dominio.Carritos.Carrito", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ActualizadoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique();
+
+                    b.ToTable("Carritos", "dbo");
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Carritos.LineaCarrito", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Cantidad")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("CarritoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DisenoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("VarianteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VarianteId");
+
+                    b.HasIndex("DisenoId", "VarianteId");
+
+                    b.HasIndex("CarritoId", "DisenoId", "VarianteId")
+                        .IsUnique();
+
+                    b.ToTable("LineasCarrito", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_LineasCarrito_Cantidad", "[Cantidad] BETWEEN 1 AND 10");
+                        });
+                });
+
             modelBuilder.Entity("BlackHellHeim.Dominio.Disenos.ArchivoArte", b =>
                 {
                     b.Property<Guid>("Id")
@@ -726,6 +777,42 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BlackHellHeim.Dominio.Carritos.Carrito", b =>
+                {
+                    b.HasOne("BlackHellHeim.Infraestructura.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Carritos.LineaCarrito", b =>
+                {
+                    b.HasOne("BlackHellHeim.Dominio.Carritos.Carrito", null)
+                        .WithMany("Lineas")
+                        .HasForeignKey("CarritoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BlackHellHeim.Dominio.Disenos.Diseno", null)
+                        .WithMany()
+                        .HasForeignKey("DisenoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlackHellHeim.Dominio.Disenos.Variante", null)
+                        .WithMany()
+                        .HasForeignKey("VarianteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DisenosVariantes", null)
+                        .WithMany()
+                        .HasForeignKey("DisenoId", "VarianteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BlackHellHeim.Dominio.Disenos.Diseno", b =>
                 {
                     b.HasOne("BlackHellHeim.Dominio.Disenos.ArchivoArte", "ArchivoArte")
@@ -829,6 +916,11 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Carritos.Carrito", b =>
+                {
+                    b.Navigation("Lineas");
                 });
 
             modelBuilder.Entity("BlackHellHeim.Dominio.Mockups.TareaMockup", b =>
