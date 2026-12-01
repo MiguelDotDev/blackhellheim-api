@@ -1,5 +1,4 @@
 openapi: 3.1.1
-x-pendiente: true  # historia aún no implementada; la prueba de contrato la omite (quitar al implementar)
 info:
   title: BlackHellHeim API — carrito
   version: 0.7.0
@@ -162,12 +161,11 @@ components:
   schemas:
     FijarLineaSolicitud:
       type: object
-      required: [cantidad]
       properties:
         cantidad:
-          type: integer
+          type: [integer, 'null']
           format: int32
-          description: De 0 (elimina) a 10.
+          description: Obligatoria, de 0 (elimina) a 10; si falta responde 400 (ProblemDetails), igual que en 013 y 016.
     LineaFusionSolicitud:
       type: object
       required: [disenoSlug, varianteId, cantidad]
@@ -182,15 +180,15 @@ components:
           format: int32
     FusionarSolicitud:
       type: object
-      required: [lineas]
       properties:
         lineas:
-          type: array
+          type: [array, 'null']
+          description: Obligatoria; si falta responde 400 (ProblemDetails).
           items:
             $ref: '#/components/schemas/LineaFusionSolicitud'
     LineaCarritoDto:
       type: object
-      required: [disenoSlug, varianteId, disenoNombre, color, talla, cantidad, disponible]
+      required: [disenoSlug, varianteId, disenoNombre, color, talla, cantidad, disponible, precioUnitarioMxn, subtotalMxn]
       properties:
         varianteId:
           type: string
@@ -210,8 +208,10 @@ components:
           type: boolean
         precioUnitarioMxn:
           type: [number, 'null']
+          format: double
         subtotalMxn:
           type: [number, 'null']
+          format: double
     CarritoDto:
       type: object
       required: [lineas, totalMxn]
@@ -222,6 +222,7 @@ components:
             $ref: '#/components/schemas/LineaCarritoDto'
         totalMxn:
           type: number
+          format: double
     LineaOmitidaDto:
       type: object
       required: [disenoSlug, varianteId, motivo]
