@@ -109,6 +109,43 @@ public sealed partial class ProveedorImpresionPrintful(
         }
     }
 
+    /// <summary>
+    /// Tarifas de envío (HU-26): <c>POST /v2/shipping-rates</c>, según la documentación v2 (leída el 2026-12-01; research.md de la 026).
+    /// Solo <c>country_code</c> es obligatorio en el destinatario (MX no exige <c>state_code</c>); los importes llegan como cadena. Sin verificar con Printful real.
+    /// </summary>
+    public async Task<IReadOnlyList<TarifaProveedor>> CotizarEnvioAsync(SolicitudCotizacion solicitud, CancellationToken cancelacion)
+    {
+        var cuerpo = new
+        {
+            recipient = new { country_code = solicitud.Pais, city = solicitud.Ciudad, zip = solicitud.CodigoPostal },
+            order_items = solicitud.Lineas.Select(l => new { source = "catalog", catalog_variant_id = l.VarianteIdProveedor, quantity = l.Cantidad }),
+            currency = "USD"
+        };
+        var raiz = await ObtenerAsync("/v2/shipping-rates", cancelacion, HttpMethod.Post, System.Net.Http.Json.JsonContent.Create(cuerpo), deTienda: true,
+            sinResultado: texto => texto.Contains("No rates could be calculated", StringComparison.OrdinalIgnoreCase));
+        if (raiz is null) throw Fallo(); // 404: tienda no encontrada o sin acceso, no «sin métodos»
+
+        var tarifas = new List<TarifaProveedor>();
+        foreach (var t in Datos(raiz.Value))
+        {
+            var moneda = Texto(t, "currency");
+            if (!moneda.Equals("USD", StringComparison.OrdinalIgnoreCase)) throw Fallo(); // sin conversión inventada: igual que el catálogo
+            // Printful omite los días cuando no hay estimación; una tarifa sin días, sin id o con importe no válido no se muestra ni se inventa.
+            if (!decimal.TryParse(Texto(t, "rate"), System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var importe)
+                || importe < 0
+                || Texto(t, "shipping") is not { Length: > 0 } id
+                || !t.TryGetProperty("min_delivery_days", out var min) || !min.TryGetInt32(out var dMin)
+                || !t.TryGetProperty("max_delivery_days", out var max) || !max.TryGetInt32(out var dMax))
+            {
+                continue;
+            }
+
+            tarifas.Add(new TarifaProveedor(id, Texto(t, "shipping_method_name").Trim(), importe, "USD", dMin, dMax));
+        }
+
+        return tarifas;
+    }
+
     public async Task<byte[]?> DescargarImagenAsync(Uri url, long maxBytes, CancellationToken cancelacion)
     {
         if (url.Scheme != Uri.UriSchemeHttps || !_mockups.HostsDescargaPermitidos.Contains(url.Host, StringComparer.OrdinalIgnoreCase))
@@ -255,7 +292,8 @@ public sealed partial class ProveedorImpresionPrintful(
     }
 
     /// <summary>GET autenticado. Null en 404; el resto de fallos se traducen a errores uniformes sin exponer el token.</summary>
-    private async Task<JsonElement?> ObtenerAsync(string ruta, CancellationToken cancelacion, HttpMethod? metodo = null, HttpContent? cuerpo = null, bool deTienda = false)
+    private async Task<JsonElement?> ObtenerAsync(string ruta, CancellationToken cancelacion, HttpMethod? metodo = null, HttpContent? cuerpo = null, bool deTienda = false,
+        Func<string, bool>? sinResultado = null)
     {
         if (string.IsNullOrWhiteSpace(_opciones.Token))
         {
@@ -282,6 +320,14 @@ public sealed partial class ProveedorImpresionPrintful(
         using (respuesta)
         {
             if (deTienda && (int)respuesta.StatusCode >= 400) await RegistrarRechazoAsync(respuesta, cancelacion);
+            // Un 400 que dice «sin resultados» no es un fallo: se devuelve un documento vacío (a diferencia del 404, que es null).
+            if (sinResultado is not null && respuesta.StatusCode == HttpStatusCode.BadRequest
+                && sinResultado(await respuesta.Content.ReadAsStringAsync(cancelacion)))
+            {
+                using var vacio = JsonDocument.Parse("{}");
+                return vacio.RootElement.Clone();
+            }
+
             if (respuesta.StatusCode == HttpStatusCode.NotFound) return null;
             if (respuesta.StatusCode == HttpStatusCode.TooManyRequests)
             {
