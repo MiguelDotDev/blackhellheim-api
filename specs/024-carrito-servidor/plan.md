@@ -20,7 +20,7 @@
 ## Decisiones
 1. `Carrito` (por usuaria) con `LineaCarrito`; reglas en el dominio (cantidad 1–10, ≤20 líneas, fusión con tope).
 2. Casos de uso: `ObtenerCarrito`, `FijarLineaCarrito`, `VaciarCarrito`, `FusionarCarrito`; el DTO se arma con `ICalculadoraPrecios.PrepararAsync` y los datos de la variante/diseño publicado.
-3. La variante se identifica por `varianteId`; hay que **agregar `varianteId` a `VarianteCatalogoDto` y a `specs/019-api-catalogo/contratos/openapi.yaml`** (compatible hacia atrás).
+3. La línea se identifica por (`DisenoId`, `VarianteId`): las variantes se comparten entre diseños. La web envía `disenoSlug` + `varianteId` (el catálogo ya expone ambos; `varianteId` llegó en el commit 5647013) y el servidor resuelve `DisenoId` y valida que la pareja exista en `DisenosVariantes`.
 4. Una línea cuya variante ya no está activa o cuyo diseño no está publicado se devuelve `disponible: false` y no suma al total.
 5. Errores con ProblemDetails; `503` si no hay tipo de cambio.
 
@@ -28,7 +28,7 @@
 `Dominio/Carritos`, `Aplicacion/Carritos`, `Infraestructura/Carritos` (repositorio), `Api/Endpoints/CarritoEndpoints.cs`, migración `AgregarCarrito`.
 
 ## Pruebas
-Dominio (límites, fusión, tope), casos de uso con repositorio y calculadora dobles (éxito, error, validación, no disponible, sin tipo de cambio), endpoints (200/400/401/503), SQL Server (único por usuaria y por línea, CHECK), contrato.
+Dominio (límites, fusión, tope), casos de uso con repositorio y calculadora dobles (éxito, error, validación, no disponible, sin tipo de cambio), endpoints (200/400/401/503), SQL Server (único por usuaria y por línea (carrito, diseño, variante), CHECK), contrato.
 
 ## Bloqueos y [MANUAL]
-Bloqueado por HU-13, 16, 20 (implementadas) y por el cambio al contrato de HU-19 (parte de esta HU). `[MANUAL]`: coordinar con `blackhellheim-web` el carrito local y la llamada de fusión.
+Bloqueado por HU-13, 16, 20 (implementadas); el cambio al contrato de HU-19 ya está hecho (commit 5647013). `[MANUAL]`: coordinar con `blackhellheim-web` el carrito local y la llamada de fusión.

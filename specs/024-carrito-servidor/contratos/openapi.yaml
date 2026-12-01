@@ -55,13 +55,18 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
-  /carrito/lineas/{varianteId}:
+  /carrito/lineas/{disenoSlug}/{varianteId}:
     put:
       operationId: fijarLineaCarrito
-      summary: Crea, actualiza (1 a 10) o elimina (0) la línea de una variante
+      summary: Crea, actualiza (1 a 10) o elimina (0) la línea de un diseño y una variante
       security:
         - bearer: []
       parameters:
+        - name: disenoSlug
+          in: path
+          required: true
+          schema:
+            type: string
         - name: varianteId
           in: path
           required: true
@@ -82,7 +87,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/CarritoDto'
         '400':
-          description: Variante inexistente, inactiva o de un diseño no publicado, cantidad fuera de rango o más de 20 líneas
+          description: Diseño inexistente o no publicado, variante inexistente o inactiva, variante que no pertenece al diseño, cantidad fuera de rango o más de 20 líneas
           content:
             application/problem+json:
               schema:
@@ -165,8 +170,10 @@ components:
           description: De 0 (elimina) a 10.
     LineaFusionSolicitud:
       type: object
-      required: [varianteId, cantidad]
+      required: [disenoSlug, varianteId, cantidad]
       properties:
+        disenoSlug:
+          type: string
         varianteId:
           type: string
           format: uuid
@@ -183,7 +190,7 @@ components:
             $ref: '#/components/schemas/LineaFusionSolicitud'
     LineaCarritoDto:
       type: object
-      required: [varianteId, disenoSlug, disenoNombre, color, talla, cantidad, disponible]
+      required: [disenoSlug, varianteId, disenoNombre, color, talla, cantidad, disponible]
       properties:
         varianteId:
           type: string
@@ -217,8 +224,10 @@ components:
           type: number
     LineaOmitidaDto:
       type: object
-      required: [varianteId, motivo]
+      required: [disenoSlug, varianteId, motivo]
       properties:
+        disenoSlug:
+          type: string
         varianteId:
           type: string
           format: uuid
