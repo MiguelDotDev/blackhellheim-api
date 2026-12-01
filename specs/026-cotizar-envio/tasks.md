@@ -4,7 +4,7 @@ Etiquetas: [BE] [MANUAL]. Pruebas primero (constitución III). Formato: `- [ ] T
 
 ## Fase 1: Preparación
 - [ ] T001 [BE] Prueba de contrato de `contratos/openapi.yaml` en `src/Pruebas/Api` (falla hasta tener el endpoint); al final quitar `x-pendiente`.
-- [ ] T002 [BE] Anotar en `specs/026-cotizar-envio/investigacion.md` los supuestos de Printful (ruta `/v2/shipping-rates`, campos, moneda) como NO verificados; el razonamiento está en `research.md`.
+- [ ] T002 [BE] Anotar en `specs/026-cotizar-envio/research.md` los supuestos de Printful (ruta `/v2/shipping-rates`, campos, moneda) como NO verificados; el razonamiento está en `research.md`.
 - [ ] T003 [MANUAL] Verificar con token real de Printful una cotización y decidir la política de aviso aduanal y de margen sobre el envío.
 
 ## Fase 2: Base común
@@ -13,9 +13,9 @@ Etiquetas: [BE] [MANUAL]. Pruebas primero (constitución III). Formato: `- [ ] T
 
 ## Fase 3: US1 cotizar (P1)
 Criterio independiente: con Printful doble, un domicilio y líneas válidas devuelven métodos con costo en MXN entero.
-- [ ] T006 [P] [BE] [US1] Pruebas de `CotizarEnvio`: éxito, conversión con `ceil(importeUsd × tipoCambio × (1 + colchón))`, aviso aduanal, caché de 5 min (segunda llamada sin tocar a Printful), lista vacía, código postal que no sea de 5 dígitos → 400, sin líneas → 400, más de 20 líneas → 400, cantidad fuera de 1 a 10 → 400, variante inexistente o inactiva → 400, sin sesión → 401.
+- [ ] T006 [P] [BE] [US1] Pruebas de `CotizarEnvio`: éxito, conversión con `ceil(importeUsd × tipoCambio × (1 + colchón))`, aviso aduanal, caché de 5 min (segunda llamada sin tocar a Printful), lista vacía, código postal que no sea de 5 dígitos → 400, sin líneas → 400, más de 20 líneas → 400, cantidad fuera de 1 a 10 → 400, diseño inexistente o no publicado → 400, variante inexistente o inactiva → 400, variante que no pertenece al diseño → 400, mismo `varianteId` en dos diseños se cotiza como dos líneas, sin sesión → 401.
 - [ ] T007 [BE] [US1] Adaptador `CotizarEnvioAsync` en `src/Infraestructura/Printful` con JSON de ejemplo y sus pruebas (moneda distinta de USD → proveedor con fallo).
-- [ ] T008 [BE] [US1] Caso de uso `CotizarEnvio` en `src/Aplicacion/Envios` (valida, traduce `varianteId` a id de Printful, convierte con `ServicioTipoCambio` y el colchón de HU-20, cachea) y `src/Api/Endpoints/EnviosEndpoints.cs` con `POST /envios/cotizar`.
+- [ ] T008 [BE] [US1] Caso de uso `CotizarEnvio` en `src/Aplicacion/Envios` (valida, traduce (`DisenoId`, `VarianteId`) a id de Printful, convierte con `ServicioTipoCambio` y el colchón de HU-20, cachea) y `src/Api/Endpoints/EnviosEndpoints.cs` con `POST /envios/cotizar`.
 
 ## Fase 4: US2 fallas (P1)
 - [ ] T009 [P] [BE] [US2] Pruebas: Printful caído → 502, saturado → 503 con `retryAfter`, sin respuesta → 504, sin tipo de cambio → 503, nunca un costo inventado.

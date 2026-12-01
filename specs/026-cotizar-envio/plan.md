@@ -20,7 +20,7 @@
 
 ## Decisiones
 1. Ampliar `IProveedorImpresion` con `CotizarEnvioAsync` y los tipos `SolicitudCotizacion`/`TarifaProveedor`; actualizar el adaptador y todos los dobles existentes.
-2. Caso de uso `CotizarEnvio`: valida (CP de 5 dígitos, ≤20 líneas, cantidad 1–10, variantes existentes y activas), traduce `varianteId`→id de variante de Printful, llama al puerto, convierte a MXN con `ServicioTipoCambio` y el colchón de `ParametrosPrecio` (HU-20) y arma `MetodoEnvioDto`.
+2. Caso de uso `CotizarEnvio`: valida (CP de 5 dígitos, ≤20 líneas, cantidad 1–10, diseño publicado, variante activa y pareja existente en `DisenosVariantes`), traduce (`DisenoId`, `VarianteId`)→id de variante de Printful, llama al puerto, convierte a MXN con `ServicioTipoCambio` y el colchón de `ParametrosPrecio` (HU-20) y arma `MetodoEnvioDto`.
 3. Caché de 5 min por huella; opciones `Envio__AvisoAduanal` y `Envio__MinutosCache` validadas al arrancar.
 4. Errores de proveedor con el mapeo existente (502/503/504); sin tipo de cambio → 503.
 
