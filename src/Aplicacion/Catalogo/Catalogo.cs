@@ -13,14 +13,17 @@ public sealed record PlayeraResumenDto(string Slug, string Nombre, string? Image
 
 public sealed record PaginaPlayerasDto(IReadOnlyList<PlayeraResumenDto> Elementos, int Pagina, int Tamano, int Total);
 
-public sealed record VarianteCatalogoDto(string Color, string CodigoColor, string Talla, decimal? PrecioMxn, bool Disponible);
+public sealed record VarianteCatalogoDto(Guid VarianteId, string Color, string CodigoColor, string Talla, decimal? PrecioMxn, bool Disponible);
+
+/// <summary>Mockup público de un color; sin identificadores del admin.</summary>
+public sealed record ImagenCatalogoDto(string Color, string Posicion, string Url);
 
 public sealed record PlayeraDetalleDto(
     string Slug, string Nombre, string? Descripcion, IReadOnlyList<string> Imagenes, IReadOnlyList<ColorDto> Colores,
-    IReadOnlyList<string> Tallas, IReadOnlyList<VarianteCatalogoDto> Variantes);
+    IReadOnlyList<string> Tallas, IReadOnlyList<VarianteCatalogoDto> Variantes, IReadOnlyList<ImagenCatalogoDto> ImagenesPorColor);
 
 /// <summary>Proyección ligera de un diseño publicado con sus variantes activas (incluye el costo base: nunca sale en un DTO).</summary>
-public sealed record FilaVariante(string Color, string CodigoColor, string Talla, decimal CostoBaseUsd);
+public sealed record FilaVariante(Guid Id, string Color, string CodigoColor, string Talla, decimal CostoBaseUsd);
 
 public sealed record FilaDiseno(
     Guid Id, string Slug, string Nombre, string? Descripcion, string? ImagenUrl, DateTimeOffset CreadoUtc, IReadOnlyList<FilaVariante> Variantes);
@@ -32,6 +35,9 @@ public interface IConsultasCatalogo
     Task<IReadOnlyList<FilaDiseno>> ListarPublicadosAsync(string? texto, string? color, string? talla, CancellationToken cancelacion);
 
     Task<FilaDiseno?> ObtenerPublicadoAsync(string slug, CancellationToken cancelacion);
+
+    /// <summary>Imágenes de la última tarea de mockups completada del diseño; vacío si no hay.</summary>
+    Task<IReadOnlyList<ImagenCatalogoDto>> ListarMockupsAsync(Guid disenoId, CancellationToken cancelacion);
 }
 
 public static class OrdenCatalogo
@@ -136,11 +142,17 @@ public sealed class ManejadorObtenerPlayera(IConsultasCatalogo consultas, ICalcu
 
         var calculo = await precios.PrepararAsync(cancelacion);
         var variantes = fila.Variantes.OrderBy(v => v.Color).ThenBy(v => OrdenTallas.Peso(v.Talla)).ThenBy(v => v.Talla)
-            .Select(v => new VarianteCatalogoDto(v.Color, v.CodigoColor, v.Talla, calculo?.Calcular(v.CostoBaseUsd).PrecioFinalMxn, true))
+            .Select(v => new VarianteCatalogoDto(v.Id, v.Color, v.CodigoColor, v.Talla, calculo?.Calcular(v.CostoBaseUsd).PrecioFinalMxn, true))
             .ToList();
+        // Solo colores con variante activa, con el nombre tal como lo escribe la variante.
+        var colores = fila.Variantes.Select(v => v.Color).Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(c => c, StringComparer.OrdinalIgnoreCase);
+        var mockups = (await consultas.ListarMockupsAsync(fila.Id, cancelacion))
+            .Where(i => colores.ContainsKey(i.Color)).Select(i => i with { Color = colores[i.Color] })
+            .OrderBy(i => i.Color).ThenBy(i => i.Posicion).ToList();
         return ResultadoCasoDeUso<PlayeraDetalleDto>.Exito(new PlayeraDetalleDto(
             fila.Slug, fila.Nombre, fila.Descripcion, fila.ImagenUrl is null ? [] : [fila.ImagenUrl],
             ManejadorListarCatalogo.Colores(fila.Variantes),
-            fila.Variantes.Select(v => v.Talla).Distinct().OrderBy(OrdenTallas.Peso).ThenBy(t => t).ToList(), variantes));
+            fila.Variantes.Select(v => v.Talla).Distinct().OrderBy(OrdenTallas.Peso).ThenBy(t => t).ToList(), variantes, mockups));
     }
 }
