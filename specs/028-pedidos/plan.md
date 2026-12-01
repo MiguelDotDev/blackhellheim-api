@@ -24,7 +24,8 @@
 2. `CrearPedido`: valida, recalcula líneas y envío, calcula la huella, inserta pedido y mensaje `pedido.creado` en una transacción; ante la violación del índice único relee y devuelve el existente (misma huella) o 409 (otra huella).
 3. `MarcarPedidoPagado` (caso de uso interno para HU-29): transición a `Pagado`, congela montos, escribe `pedido.pagado`; idempotente.
 4. `GET /pedidos/{id}` solo de la dueña (ajeno → 404).
-5. Si HU-24 está implementada, vaciar el carrito del servidor tras la primera creación; si no, se omite (no bloquea).
+5. Las líneas se identifican por (`DisenoId`, `VarianteId`), con `disenoSlug` + `varianteId` en la solicitud (mismo criterio que HU-24/26).
+6. Si HU-24 está implementada, vaciar el carrito del servidor tras la primera creación; si no, se omite (no bloquea).
 
 ## Estructura
 `Dominio/Pedidos`, `Aplicacion/Pedidos`, `Infraestructura/Pedidos` (repositorio), `Api/Endpoints/PedidosEndpoints.cs`, migración `AgregarPedidos`.

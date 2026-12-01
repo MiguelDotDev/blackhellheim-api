@@ -9,9 +9,9 @@
 ## Escenarios de uso y pruebas
 
 ### HU 1 — Crear el pedido desde el carrito (P1)
-1. **Dado** una clienta con sesión, líneas (variante y cantidad), un domicilio mexicano y un método de envío cotizado, **cuando** crea el pedido con una clave de idempotencia, **entonces** se guarda en estado `PendientePago` con los precios calculados por el servidor, el costo de envío recalculado por el servidor, el total y el domicilio, y responde `201`.
+1. **Dado** una clienta con sesión, líneas (diseño, variante y cantidad), un domicilio mexicano y un método de envío cotizado, **cuando** crea el pedido con una clave de idempotencia, **entonces** se guarda en estado `PendientePago` con los precios calculados por el servidor, el costo de envío recalculado por el servidor, el total y el domicilio, y responde `201`.
 2. Con la misma clave de idempotencia y el mismo cuerpo, la repetición devuelve el mismo pedido (`200`) sin crear otro; con la misma clave y un cuerpo distinto → `409`.
-3. Sin sesión → `401`; sin clave de idempotencia, sin líneas, variante inexistente o inactiva, cantidad fuera de 1 a 10 o domicilio inválido → `400`; sin tipo de cambio → `503`.
+3. Sin sesión → `401`; sin clave de idempotencia, sin líneas, diseño inexistente o no publicado, variante inexistente o inactiva, variante que no pertenece al diseño, cantidad fuera de 1 a 10 o domicilio inválido → `400`; sin tipo de cambio → `503`.
 
 ### HU 2 — Estados y precio congelado (P1)
 1. Estados: `PendientePago` → `Pagado` → `EnProduccion` → `Enviado` → `Entregado`; `PendientePago` → `Cancelado`; `Pagado`/`EnProduccion` → `Reembolsado`. Cualquier otra transición se rechaza. `Cancelado` y `Reembolsado` existen en el dominio, pero ningún endpoint de esta historia los produce (la cancelación y el reembolso se especificarán con quien los use).
@@ -22,10 +22,11 @@
 Crear el pedido escribe, en la misma transacción, un mensaje `pedido.creado` en la tabla outbox; al pasar a `Pagado` se escribe `pedido.pagado` (que HU-30 consumirá). Un fallo a mitad no deja pedido sin mensaje ni mensaje sin pedido.
 
 ### Casos límite
-Dos creaciones simultáneas con la misma clave (una crea, la otra devuelve el mismo pedido); carrito del servidor (HU-24) vaciado tras crear el pedido (solo si la creación fue por primera vez); variante desactivada entre la cotización y la creación (400).
+Dos creaciones simultáneas con la misma clave (una crea, la otra devuelve el mismo pedido); carrito del servidor (HU-24) vaciado tras crear el pedido (solo si la creación fue por primera vez); variante desactivada o diseño despublicado entre la cotización y la creación (400); mismo `varianteId` en dos diseños (son dos líneas).
 
 ## Requisitos funcionales
 - **RF-001** `POST /pedidos` con sesión y cabecera `Idempotency-Key`; `GET /pedidos/{id}` de la dueña (el listado paginado es de HU-34).
+- **RF-009** Cada línea del pedido guarda `DisenoId` y `VarianteId` (la pareja debe existir en `DisenosVariantes`); la solicitud los envía como `disenoSlug` + `varianteId`, igual que el carrito (HU-24) y la cotización (HU-26), y el servidor resuelve `DisenoId`.
 - **RF-002** El cliente nunca envía precios ni totales; el servidor calcula líneas y envío (principio V).
 - **RF-003** Estados y transiciones válidas como en HU 2; transición inválida → error de dominio.
 - **RF-004** Congelación de montos al pasar a `Pagado`.
@@ -40,7 +41,7 @@ Dos creaciones simultáneas con la misma clave (una crea, la otra devuelve el mi
 - **CE-003** Tras `Pagado`, el 100 % de los intentos de cambiar montos falla.
 
 ## Entidades
-Pedido (usuaria, estado, domicilio, método y costo de envío, subtotal, total, clave de idempotencia), línea de pedido (variante, cantidad, precio unitario) y mensaje de outbox.
+Pedido (usuaria, estado, domicilio, método y costo de envío, subtotal, total, clave de idempotencia), línea de pedido (diseño, variante, cantidad, precio unitario; las variantes se comparten entre diseños, así que `DisenoId` + `VarianteId` fija qué arte se imprime y queda congelado con el pedido) y mensaje de outbox.
 
 ## Supuestos y fuera de alcance
 El pago (HU-29), el borrador en Printful (HU-30), el código de creadora (HU-31, agregará su campo opcional) y las notificaciones quedan fuera. El servidor que despacha el outbox se implementa con cada consumidor (HU-30 el primero); aquí solo se escribe. El domicilio es mexicano (estado, ciudad, código postal de 5 dígitos, calle, teléfono). `[MANUAL]`: confirmar con la titular los datos mínimos del domicilio y el nombre fiscal fuera de alcance (CFDI diferido).

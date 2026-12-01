@@ -37,7 +37,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PedidoDto'
         '400':
-          description: Sin clave, sin líneas, cantidad fuera de rango, variante inexistente o inactiva, método de envío ya no disponible o domicilio inválido
+          description: Sin clave, sin líneas, cantidad fuera de rango, diseño inexistente o no publicado, variante inexistente o inactiva, variante que no pertenece al diseño, método de envío ya no disponible o domicilio inválido
           content:
             application/problem+json:
               schema:
@@ -130,8 +130,10 @@ components:
           description: Cinco dígitos.
     LineaPedidoSolicitud:
       type: object
-      required: [varianteId, cantidad]
+      required: [disenoSlug, varianteId, cantidad]
       properties:
+        disenoSlug:
+          type: string
         varianteId:
           type: string
           format: uuid
@@ -154,8 +156,10 @@ components:
           description: Id de un método devuelto por la cotización de envío (HU-26).
     LineaPedidoDto:
       type: object
-      required: [varianteId, cantidad, precioUnitarioMxn]
+      required: [disenoSlug, varianteId, cantidad, precioUnitarioMxn]
       properties:
+        disenoSlug:
+          type: string
         varianteId:
           type: string
           format: uuid
