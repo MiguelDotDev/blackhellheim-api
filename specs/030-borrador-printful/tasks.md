@@ -13,7 +13,7 @@ Etiquetas: [BE] [DB] [MANUAL]. Pruebas primero (constitución III). Formato: `- 
 
 ## Fase 3: US1 borrador al pagar (P1)
 Criterio independiente: con Printful doble, un mensaje `pedido.pagado` deja el borrador `Creado` sin confirmar.
-- [ ] T006 [P] [BE] [US1] Pruebas de `CrearBorradorPrintful`: éxito con bandera apagada (borrador `Creado`, pedido sigue `Pagado`), pedido cancelado o reembolsado → mensaje descartado, diseño sin arte → falla definitiva con motivo, variante inactiva → falla definitiva, domicilio rechazado → falla definitiva, Printful caído → falla temporal reintentable.
+- [ ] T006 [P] [BE] [US1] Pruebas de `CrearBorradorPrintful`: éxito con bandera apagada (borrador `Creado`, pedido sigue `Pagado`), pedido cancelado o reembolsado → mensaje descartado, diseño sin arte → falla definitiva con motivo, el arte enviado a Printful es el del `DisenoId` de cada línea (dos líneas con la misma variante y distinto diseño llevan arte distinto), variante inactiva → falla definitiva, domicilio rechazado → falla definitiva, Printful caído → falla temporal reintentable.
 - [ ] T007 [BE] [US1] Adaptador `CrearPedidoBorradorAsync` (con JSON de ejemplo y pruebas) y caso de uso `CrearBorradorPrintful` en `src/Aplicacion/Pedidos` y `src/Infraestructura/Pedidos`.
 - [ ] T008 [BE] [US1] `ServicioDespachoSalida : BackgroundService` en `src/Api/Comun/RegistroSalida.cs`: reclama mensajes `pedido.pagado` con actualización condicional y reintenta con espera `30 s × 2^intento` hasta 5 intentos, anotando el error.
 

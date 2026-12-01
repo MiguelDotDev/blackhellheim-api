@@ -20,7 +20,7 @@
 
 ## Decisiones
 1. Ampliar `IProveedorImpresion` con `CrearPedidoBorradorAsync`, `ObtenerPedidoPorExternalIdAsync` y `ConfirmarPedidoAsync` (actualizando adaptador y dobles).
-2. Caso de uso `CrearBorradorPrintful(mensajeId)`: verifica estado del pedido (`Pagado`), arma la solicitud (arte público, variantes de Printful, domicilio, envío), crea o reutiliza el borrador, registra `BorradorPedido`, confirma solo con la bandera y pasa el pedido a `EnProduccion`.
+2. Caso de uso `CrearBorradorPrintful(mensajeId)`: verifica estado del pedido (`Pagado`), arma la solicitud (por cada línea: arte público del `DisenoId` de la línea y `PrintfulVarianteId` de su `VarianteId`; más domicilio y envío), crea o reutiliza el borrador, registra `BorradorPedido`, confirma solo con la bandera y pasa el pedido a `EnProduccion`.
 3. `ServicioDespachoSalida : BackgroundService` con reclamo condicional y reintentos con espera creciente (5 intentos); falla definitiva marca `Error` y `ProcesadoUtc`.
 4. Opciones `Printful__ConfirmarPedidosReales` (false) y `Salida__IntervaloSegundos` (15) validadas al arrancar.
 
