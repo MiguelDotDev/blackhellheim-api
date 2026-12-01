@@ -16,6 +16,15 @@ internal sealed class ConsultasCatalogoFalsas : IConsultasCatalogo
 
     public Task<FilaDiseno?> ObtenerPublicadoAsync(string slug, CancellationToken c) =>
         Task.FromResult(Filas.FirstOrDefault(f => f.Slug == slug));
+
+    public List<ImagenCatalogoDto> Mockups { get; } = [];
+    public int ConsultasDeMockups { get; private set; }
+
+    public Task<IReadOnlyList<ImagenCatalogoDto>> ListarMockupsAsync(Guid disenoId, CancellationToken c)
+    {
+        ConsultasDeMockups++;
+        return Task.FromResult<IReadOnlyList<ImagenCatalogoDto>>(Mockups);
+    }
 }
 
 public class CatalogoPruebas
@@ -30,7 +39,7 @@ public class CatalogoPruebas
 
     private static FilaDiseno Fila(string nombre, int dia, params (string Color, string Talla, decimal Costo)[] variantes) =>
         new(new Guid(dia, 0, 0, [0, 0, 0, 0, 0, 0, 0, 1]), nombre.ToLowerInvariant().Replace(' ', '-'), nombre, "desc", $"https://a.test/{dia}.png",
-            Ahora.AddDays(dia), variantes.Select(v => new FilaVariante(v.Color, "#000", v.Talla, v.Costo)).ToList());
+            Ahora.AddDays(dia), variantes.Select(v => new FilaVariante(Guid.NewGuid(), v.Color, "#000", v.Talla, v.Costo)).ToList());
 
     private async Task<PaginaPlayerasDto> Listar(ListarCatalogoQuery q) =>
         (await new ManejadorListarCatalogo(_consultas, Precios()).Handle(q, default)).Valor!;
@@ -108,6 +117,25 @@ public class CatalogoPruebas
         Assert.Equal(["S", "M"], d.Tallas);
         Assert.Equal([329m, 399m], d.Variantes.Select(v => v.PrecioMxn));
         Assert.All(d.Variantes, v => Assert.True(v.Disponible));
+    }
+
+    [Fact]
+    public async Task LosMockupsSeFiltranPorColorActivoYTomanElNombreDeLaVariante()
+    {
+        _consultas.Mockups.AddRange([new("white", "front", "w"), new("BLACK", "front", "bf"), new("black", "back", "bb"), new("Red", "front", "r")]);
+
+        var d = (await new ManejadorObtenerPlayera(_consultas, Precios(), new ContextoArteFalso()).Handle(new ObtenerPlayeraQuery("beta"), default)).Valor!;
+
+        Assert.Equal([new("Black", "back", "bb"), new("Black", "front", "bf"), new("White", "front", "w")], d.ImagenesPorColor);
+        Assert.Equal(_consultas.Filas[0].Variantes.Select(v => v.Id), d.Variantes.Select(v => v.VarianteId));
+    }
+
+    [Fact]
+    public async Task ElListadoNoConsultaMockups()
+    {
+        await Listar(Q());
+
+        Assert.Equal(0, _consultas.ConsultasDeMockups);
     }
 
     [Fact]
