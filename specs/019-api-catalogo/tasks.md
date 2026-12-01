@@ -11,4 +11,10 @@ Etiquetas: [BE] [DB]. Pruebas primero.
 - [x] T007 [BE] Verificar que ningún DTO expone costo base, margen ni ids internos de Printful.
 - [x] T008 [BE] `build`/`test` en verde; backlog = Hecha; commit `HU-19: API de catálogo`.
 
-**Trazabilidad**: RF-001→T002-6; RF-002→T002,T006; RF-003→T002,T004; RF-004→T007; RF-005→T006; RF-006→T001-2; RF-007→T004-5; CE-001→T004.
+## Ampliación para HU-23 y HU-24
+- [x] T009 [BE] Contrato: `varianteId`, `ImagenCatalogoDto` e `imagenesPorColor` en `contratos/openapi.yaml`.
+- [x] T010 [P] [BE] Pruebas de manejador y de SQL Server: id de variante, sin mockups, pendiente o fallida ignorada, última completada, color inactivo oculto, sin ids de Printful ni costos.
+- [x] T011 [BE] DTOs, consulta de mockups (solo en el detalle) y manejador.
+- [x] T012 [BE] `build` y `test` en Release en verde; commit `HU-19: varianteId e imagenesPorColor en el detalle del catálogo`.
+
+**Trazabilidad**: RF-001→T002-6; RF-002→T002,T006; RF-003→T002,T004; RF-004→T007; RF-005→T006; RF-006→T001-2; RF-007→T004-5; CE-001→T004; RF-008→T009-11; RF-009→T009-11.

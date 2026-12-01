@@ -3,6 +3,8 @@ using System.Net;
 using System.Text.Json;
 using BlackHellHeim.Aplicacion.Precios;
 using BlackHellHeim.Dominio.Disenos;
+using BlackHellHeim.Dominio.Mockups;
+using BlackHellHeim.Infraestructura.Mockups;
 using BlackHellHeim.Infraestructura.Persistencia;
 using BlackHellHeim.Pruebas.Comun;
 using BlackHellHeim.Pruebas.Infraestructura.Persistencia;
@@ -147,6 +149,108 @@ public class CatalogoSqlPruebas(ContenedorSqlServer sql)
         Assert.Equal(["Black", "White"], d.GetProperty("colores").EnumerateArray().Select(c => c.GetProperty("nombre").GetString()));
         Assert.Equal(["S", "M"], d.GetProperty("tallas").EnumerateArray().Select(t => t.GetString()));
         Assert.All(d.GetProperty("variantes").EnumerateArray(), v => Assert.Equal(329m, v.GetProperty("precioMxn").GetDecimal()));
+    }
+
+    /// <summary>Crea una tarea de mockups; con <paramref name="hora"/> la completa con una imagen «front» por color.</summary>
+    private static async Task<Guid> TareaAsync(string cadena, string printfulId, int? hora, params string[] colores)
+    {
+        await using var ctx = Nuevo(cadena);
+        var diseno = await ctx.Disenos.SingleAsync(d => d.Slug == "calavera-epica");
+        var repo = new RepositorioMockups(ctx);
+        var tarea = TareaMockup.Crear(diseno.Id, printfulId, Ahora);
+        Assert.True(await repo.AgregarAsync(tarea, default));
+        if (hora is { } h)
+        {
+            var imagenes = colores.Select(c => ImagenMockup.Crear(tarea.Id, c, "front", $"https://a.test/{printfulId}/{c}.png", $"{printfulId}/{c}.png")).ToList();
+            Assert.True(await repo.CompletarAsync(tarea.Id, imagenes, Ahora.AddHours(h), default));
+        }
+
+        return tarea.Id;
+    }
+
+    private static async Task<(string, string, string)[]> Mockups(HttpClient cliente) =>
+        (await Json(await cliente.GetAsync("/catalogo/playeras/calavera-epica"))).GetProperty("imagenesPorColor").EnumerateArray()
+            .Select(i => (i.GetProperty("color").GetString()!, i.GetProperty("posicion").GetString()!, i.GetProperty("url").GetString()!)).ToArray();
+
+    [Fact]
+    public async Task CadaVarianteDelDetalleTraeSuIdInterno()
+    {
+        var (f, cliente, cadena) = await ConDatosAsync();
+        await using var _ = f;
+        await using var ctx = Nuevo(cadena);
+        var esperadas = (await ctx.Disenos.Include(d => d.Variantes).SingleAsync(d => d.Slug == "calavera-epica")).Variantes
+            .Select(v => (v.Id, v.Color, v.Talla)).Order().ToArray();
+
+        var d = await Json(await cliente.GetAsync("/catalogo/playeras/calavera-epica"));
+
+        Assert.Equal(esperadas, d.GetProperty("variantes").EnumerateArray()
+            .Select(v => (v.GetProperty("varianteId").GetGuid(), v.GetProperty("color").GetString()!, v.GetProperty("talla").GetString()!)).Order());
+    }
+
+    [Fact]
+    public async Task SinMockupsLaListaPorColorEstaVacia()
+    {
+        var (f, cliente, _) = await ConDatosAsync();
+        await using var _ = f;
+
+        Assert.Empty(await Mockups(cliente));
+    }
+
+    [Fact]
+    public async Task LasTareasPendientesYFallidasSeIgnoran()
+    {
+        var (f, cliente, cadena) = await ConDatosAsync();
+        await using var _ = f;
+
+        var fallida = await TareaAsync(cadena, "fallida", null);
+        await using (var ctx = Nuevo(cadena)) Assert.True(await new RepositorioMockups(ctx).FallarAsync(fallida, "motivo", Ahora.AddHours(5), default));
+        Assert.Empty(await Mockups(cliente));
+
+        await TareaAsync(cadena, "buena", 1, "Black");
+        await TareaAsync(cadena, "pendiente", null);
+
+        Assert.Equal([("Black", "front", "https://a.test/buena/Black.png")], await Mockups(cliente));
+    }
+
+    [Fact]
+    public async Task GanaLaUltimaTareaCompletadaSinMezclarLasAnteriores()
+    {
+        var (f, cliente, cadena) = await ConDatosAsync();
+        await using var _ = f;
+        await TareaAsync(cadena, "nueva", 2, "Black");
+        await TareaAsync(cadena, "vieja", 1, "Black", "White"); // insertada después, completada antes
+
+        Assert.Equal([("Black", "front", "https://a.test/nueva/Black.png")], await Mockups(cliente));
+    }
+
+    [Fact]
+    public async Task UnColorSinVarianteActivaSeOcultaYElNombreEsElDeLaVariante()
+    {
+        var (f, cliente, cadena) = await ConDatosAsync();
+        await using var _ = f;
+        await TareaAsync(cadena, "t", 1, "BLACK", "White", "Red");
+        await sql.ConsultarEscalarAsync<int>(cadena, "UPDATE dbo.Variantes SET Activa = 0 WHERE Color = 'White'; SELECT 1");
+
+        Assert.Equal([("Black", "front", "https://a.test/t/BLACK.png")], await Mockups(cliente));
+    }
+
+    [Fact]
+    public async Task ElDetalleNoExponeIdsDePrintfulNiCostos()
+    {
+        var (f, cliente, cadena) = await ConDatosAsync();
+        await using var _ = f;
+        await TareaAsync(cadena, "t", 1, "Black");
+
+        var texto = await cliente.GetStringAsync("/catalogo/playeras/calavera-epica");
+        var d = JsonDocument.Parse(texto).RootElement;
+        static string[] Campos(JsonElement e) => e.EnumerateObject().Select(p => p.Name).Order().ToArray();
+
+        Assert.DoesNotContain("printful", texto, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("costo", texto, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("margen", texto, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(["colores", "descripcion", "imagenes", "imagenesPorColor", "nombre", "slug", "tallas", "variantes"], Campos(d));
+        Assert.Equal(["codigoColor", "color", "disponible", "precioMxn", "talla", "varianteId"], Campos(d.GetProperty("variantes")[0]));
+        Assert.Equal(["color", "posicion", "url"], Campos(d.GetProperty("imagenesPorColor")[0]));
     }
 
     [Theory]

@@ -5,7 +5,7 @@ Etiquetas: [BE] [DB] [MANUAL]. Pruebas primero (constitución III). Formato: `- 
 ## Fase 1: Preparación
 - [x] T001 [BE] Escribir la prueba de contrato de `contratos/openapi.yaml` en `src/Pruebas/Api` (falla hasta tener los endpoints); al terminar la fase 6, quitar `x-pendiente` del contrato.
 - [x] T002 [BE] Crear `specs/021-mockups-asincronos/investigacion.md` solo con la lista de supuestos de Printful v2 que el código fija (rutas, campos, forma del evento `mockup_task_finished`, host de descarga `files.cdn.printful.com`) y que NO se verificaron; el razonamiento está en `research.md`; sin dependencias nuevas.
-- [ ] T003 [MANUAL] Verificar con token real de Printful y URL pública del arte un mockup de prueba y la forma real del evento (cuenta y secretos de la titular; no versionar valores).
+- [x] T003 [MANUAL] Verificar con token real de Printful y URL pública del arte un mockup de prueba y la forma real del evento (cuenta y secretos de la titular; no versionar valores). Verificado el 30-nov-2026 en Azure: tarea `be17c53d-2eec-4d44-800f-da5c9a43a655` `Completada` con 2 imágenes, firma real aceptada en `x-pf-webhook-signature` y tarea cerrada por el evento del webhook.
 
 ## Fase 2: Base común (bloquea las historias)
 - [x] T004 [DB] Dominio `src/Dominio/Mockups`: `TareaMockup` (Id, DisenoId, PrintfulTaskId varchar(60), Estado `Pendiente`/`Completada`/`Fallida` varchar(12), Motivo varchar(300) nullable, CreadaUtc, FinalizadaUtc nullable) e `ImagenMockup` (Id, TareaId, Color varchar(60), Posicion varchar(40), Url varchar(500), NombreBlob varchar(200)).
@@ -38,6 +38,8 @@ Criterio independiente: `GET` lista tareas e imágenes.
 
 ## Fase 7: Cierre
 - [x] T019 [BE] Añadir las variables `Mockups__*` al `compose.yaml` (sin secretos), `dotnet build`/`dotnet test` en verde, tareas marcadas, fila de `docs/scrum/backlog.md` = Hecha y commit `HU-21: mockups asíncronos`.
+- [x] T020 [BE] Hallazgo con Printful real: `mockup-tasks` exige `X-PF-Store-Id`. Opción `Printful__IdTienda` (vacía = sin cabecera), cabecera al crear y consultar, log Warning con código y 500 caracteres del cuerpo en 4xx/5xx, variable en `compose.yaml`/`.env.example`/runbook y pruebas.
+- [x] T021 [BE] Hallazgo con Printful real: tarea `Fallida` sin imágenes válidas. Admitir por omisión el host de S3 de `mockup_url`, guardar `failure_reasons` en `Motivo` y registrar un Warning (sin consultas de URL), con pruebas.
 
 ## Dependencias y paralelismo
 Fase 2 bloquea el resto. US1, US2 y US3 pueden avanzar tras la fase 2, pero US3 usa `FinalizarTareaMockup` (T012) y US2 necesita tareas creadas por US1 solo en pruebas (se siembran). Marcadas `[P]` las pruebas de cada fase. MVP = fases 1–4 (pedir y recibir por evento); US3 garantiza CE-001.

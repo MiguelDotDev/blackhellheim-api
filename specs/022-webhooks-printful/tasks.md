@@ -4,8 +4,8 @@ Etiquetas: [BE] [DB] [MANUAL]. Pruebas primero.
 
 ## Fase 1
 - [x] T001 [BE] Prueba de contrato contra `contratos/openapi.yaml` (falla); quitar `x-pendiente` al implementar.
-- [x] T002 [BE] Formato de firma anotado en `investigacion.md` (suposición NO verificada contra Printful real; confirmar en T003 [MANUAL]).
-- [ ] T003 [MANUAL] Definir `Printful__SecretoWebhook` en `.env` y secretos de Azure; registrar el webhook en Printful con la URL pública (requiere HU-25/HU-40).
+- [x] T002 [BE] Formato de firma anotado en `investigacion.md` (suposición NO verificada contra Printful real; confirmar en T003 [MANUAL]; cabecera y firma confirmadas el 30-nov-2026).
+- [x] T003 [MANUAL] Definir `Printful__SecretoWebhook` en `.env` y secretos de Azure; registrar el webhook en Printful con la URL pública (requiere HU-25/HU-40). Verificado el 30-nov-2026 en Azure: tarea `be17c53d-2eec-4d44-800f-da5c9a43a655` `Completada` con 2 imágenes, firma real aceptada en `x-pf-webhook-signature` y tarea cerrada por el evento del webhook.
 ## Fase 2: US1 y US2 (P1)
 - [x] T004 [P] [BE] [US2] Pruebas de `VerificadorFirmaHmac` (válida, alterada, ausente, mal formada, hex inválido) y de cuerpo >1 MB, JSON inválido, sin id/tipo y marca de tiempo fuera de 5 min (si Printful la envía).
 - [x] T005 [BE] [US2] `VerificadorFirmaHmac` (HMAC-SHA256, `CryptographicOperations.FixedTimeEquals`) en `src/Infraestructura/Webhooks`.

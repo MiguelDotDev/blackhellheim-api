@@ -26,7 +26,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/MetodoEnvioDto'
         '400':
-          description: Domicilio incompleto, código postal inválido, sin líneas, cantidad fuera de rango o variante inexistente o inactiva
+          description: Domicilio incompleto, código postal inválido, sin líneas, cantidad fuera de rango, diseño inexistente o no publicado, variante inexistente o inactiva o variante que no pertenece al diseño
           content:
             application/problem+json:
               schema:
@@ -81,8 +81,10 @@ components:
           description: Cinco dígitos.
     LineaCotizarSolicitud:
       type: object
-      required: [varianteId, cantidad]
+      required: [disenoSlug, varianteId, cantidad]
       properties:
+        disenoSlug:
+          type: string
         varianteId:
           type: string
           format: uuid

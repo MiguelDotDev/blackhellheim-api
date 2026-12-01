@@ -8,5 +8,6 @@ Sin llamadas reales; lo de Printful es **suposición a verificar** (`[MANUAL]`).
 | Conversión | `costoMxn = ceil(importeUsd × tipoCambio × (1 + colchón))`, sin margen ni comisión | Reutiliza `ServicioTipoCambio` y el colchón de HU-20; si el proveedor responde en otra moneda distinta de USD → 502 (igual que el catálogo). Margen sobre el envío queda como decisión `[MANUAL]`. |
 | Aviso aduanal | Bandera `Envio__AvisoAduanal` (por omisión `true`) y texto fijo en español | No se sabe de dónde despacha cada producto; avisar de más es lo seguro. |
 | Caché | `IMemoryCache` 5 min por huella (código postal + líneas ordenadas) | Evita repetir llamadas y respeta límites de Printful. |
+| Línea | Pareja (`disenoSlug`, `varianteId`); el servidor resuelve `DisenoId` y valida `DisenosVariantes` | Las variantes se comparten entre diseños; mismo criterio que HU-24. |
 | Sesión | Requerida | El checkout exige sesión (principio VIII). |
 | Dependencias | Ninguna nueva | Principio IV. |
