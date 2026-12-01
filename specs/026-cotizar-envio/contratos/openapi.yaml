@@ -1,5 +1,4 @@
 openapi: 3.1.1
-x-pendiente: true  # historia aún no implementada; la prueba de contrato la omite (quitar al implementar)
 info:
   title: BlackHellHeim API — cotización de envío
   version: 0.7.0
@@ -73,18 +72,21 @@ components:
       required: [estado, ciudad, codigoPostal]
       properties:
         estado:
-          type: string
+          type: [string, 'null']
+          description: Obligatorio; si falta responde 400 (ProblemDetails).
         ciudad:
-          type: string
+          type: [string, 'null']
+          description: Obligatoria; si falta responde 400 (ProblemDetails).
         codigoPostal:
-          type: string
-          description: Cinco dígitos.
+          type: [string, 'null']
+          description: Obligatorio, cinco dígitos; si falta o no lo son responde 400 (ProblemDetails).
     LineaCotizarSolicitud:
       type: object
       required: [disenoSlug, varianteId, cantidad]
       properties:
         disenoSlug:
-          type: string
+          type: [string, 'null']
+          description: Obligatorio; si falta responde 400 (ProblemDetails).
         varianteId:
           type: string
           format: uuid
@@ -94,12 +96,12 @@ components:
           description: De 1 a 10.
     CotizarEnvioSolicitud:
       type: object
-      required: [domicilio, lineas]
       properties:
         domicilio:
           $ref: '#/components/schemas/DomicilioEnvioSolicitud'
         lineas:
-          type: array
+          type: [array, 'null']
+          description: Obligatoria, de 1 a 20 líneas; si falta responde 400 (ProblemDetails), igual que en 013, 016 y 024.
           items:
             $ref: '#/components/schemas/LineaCotizarSolicitud'
     MetodoEnvioDto:

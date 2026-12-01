@@ -72,4 +72,7 @@ public sealed class RepositorioCarritos(ContextoBlackHellHeim contexto, TimeProv
 
     public Task VaciarAsync(Guid usuarioId, CancellationToken cancelacion) =>
         contexto.LineasCarrito.Where(l => contexto.Carritos.Any(c => c.Id == l.CarritoId && c.UsuarioId == usuarioId)).ExecuteDeleteAsync(cancelacion);
+
+    public async Task<IReadOnlyDictionary<Guid, int>> IdsProveedorAsync(IReadOnlyCollection<Guid> varianteIds, CancellationToken cancelacion) =>
+        await contexto.Variantes.AsNoTracking().Where(v => varianteIds.Contains(v.Id)).ToDictionaryAsync(v => v.Id, v => v.PrintfulVarianteId, cancelacion);
 }

@@ -27,6 +27,7 @@ public class PrintfulAdminEndpointsPruebas : IClassFixture<FabricaApiPruebas>
         public Task<string> CrearTareaMockupAsync(SolicitudMockup s, CancellationToken c) => throw new NotSupportedException();
         public Task<ResultadoTareaMockup?> ConsultarTareaMockupAsync(string id, CancellationToken c) => throw new NotSupportedException();
         public Task<byte[]?> DescargarImagenAsync(Uri url, long max, CancellationToken c) => throw new NotSupportedException();
+        public Task<IReadOnlyList<TarifaProveedor>> CotizarEnvioAsync(SolicitudCotizacion s, CancellationToken c) => throw new NotSupportedException();
         private Task<T>? Fallar<T>() => Fallo() is { } e ? Task.FromException<T>(e) : null;
     }
 

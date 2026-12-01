@@ -37,7 +37,22 @@ public interface IProveedorImpresion
     /// (se descarta); un fallo transitorio llega como <see cref="Comun.Errores.ExcepcionCasoDeUso"/>.
     /// </summary>
     Task<byte[]?> DescargarImagenAsync(Uri url, long maxBytes, CancellationToken cancelacion);
+
+    /// <summary>
+    /// Tarifas de envío del proveedor, en la moneda que éste responda (el llamador convierte). Lista vacía si no hay métodos
+    /// para el domicilio; los fallos del proveedor llegan como <see cref="Comun.Errores.ExcepcionCasoDeUso"/>.
+    /// </summary>
+    Task<IReadOnlyList<TarifaProveedor>> CotizarEnvioAsync(SolicitudCotizacion solicitud, CancellationToken cancelacion);
 }
+
+/// <summary>Línea a cotizar con el id de variante del catálogo de Printful (nunca el id local).</summary>
+public sealed record LineaCotizacion(int VarianteIdProveedor, int Cantidad);
+
+/// <summary>Destinatario (siempre México: el contrato no tiene país) y líneas. Printful solo exige el país; el código postal es el dato que fija la tarifa.</summary>
+public sealed record SolicitudCotizacion(string Pais, string Ciudad, string CodigoPostal, IReadOnlyList<LineaCotizacion> Lineas);
+
+/// <summary>Método de envío ofrecido por el proveedor; <c>Importe</c> viene en <c>Moneda</c> (sin convertir).</summary>
+public sealed record TarifaProveedor(string Id, string Nombre, decimal Importe, string Moneda, int DiasMinimos, int DiasMaximos);
 
 public sealed record ProductoMockup(int ProductoId, IReadOnlyList<int> VarianteIds);
 

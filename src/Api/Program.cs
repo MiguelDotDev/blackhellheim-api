@@ -25,6 +25,7 @@ builder.Services.AgregarArte(builder.Configuration);
 builder.Services.AgregarPrecios(builder.Configuration);
 builder.Services.AgregarMockups(builder.Configuration);
 builder.Services.AgregarCarritos(builder.Configuration);
+builder.Services.AgregarEnvios(builder.Configuration);
 builder.Services.AddHostedService<SembradoAdministrador>();
 
 builder.Services.AddProblemDetails(opciones => opciones.CustomizeProblemDetails = OpcionesProblemDetails.Configurar);
@@ -61,6 +62,7 @@ app.MapearArteAdmin();
 app.MapearPreciosAdmin();
 app.MapearCatalogo();
 app.MapearCarrito();
+app.MapearEnvios();
 app.MapearWebhooks();
 app.MapearMockupsAdmin();
 app.MapearSaludBaseDatos();
