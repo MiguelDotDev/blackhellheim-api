@@ -40,7 +40,7 @@ public interface IRepositorioEventos
 public sealed record RecibirWebhookComando(string Proveedor, string IdExterno, string Tipo, string Cuerpo)
     : ICommand<ResultadoCasoDeUso<ResultadoWebhook>>;
 
-/// <param name="Repetido">El evento ya existía; no se reprocesó (o lo tomó otra petición).</param>
+/// <param name="Repetido">El evento ya estaba procesado; no se reprocesó.</param>
 public sealed record ResultadoWebhook(EstadoEvento Estado, bool Repetido, bool CuerpoDistinto = false);
 
 public sealed class ManejadorRecibirWebhook(
@@ -60,9 +60,10 @@ public sealed class ManejadorRecibirWebhook(
             var previo = await repositorio.ObtenerAsync(c.Proveedor, c.IdExterno, cancelacion);
             if (previo is null) return Fallo(); // borrado entre ambas consultas: que el proveedor reintente
             var distinto = previo.Cuerpo != c.Cuerpo; // se conserva el primero; el endpoint lo advierte en el registro
-            if (previo.Estado == EstadoEvento.Procesado
-                || !await repositorio.ReclamarAsync(previo.Id, ahora, ahora - EsperaHuerfano, cancelacion))
+            if (previo.Estado == EstadoEvento.Procesado)
                 return ResultadoCasoDeUso<ResultadoWebhook>.Exito(new(previo.Estado, true, distinto));
+            // En curso (otra entrega lo tiene): error para que el proveedor reintente; un 200 lo daría por entregado.
+            if (!await repositorio.ReclamarAsync(previo.Id, ahora, ahora - EsperaHuerfano, cancelacion)) return Fallo();
             evento = previo;
         }
 

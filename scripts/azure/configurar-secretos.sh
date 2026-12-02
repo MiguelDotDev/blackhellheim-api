@@ -2,6 +2,9 @@
 # Carga los secretos de producción como secretos de Container Apps (secretref). Lee los valores de
 # variables de entorno de tu terminal; nunca los imprime ni los guarda. Falla si falta alguno.
 #   BHH_SQL_CLAVE  BHH_JWT_CLAVE  BHH_ADMIN_CORREO  BHH_ADMIN_CLAVE
+#   Stripe (HU-29) NO se carga aquí: es un paso a mano (runbook, paso 3). Secretos stripe-clave y
+#   stripe-webhook, enlazados a Stripe__ClaveSecreta y Stripe__SecretoWebhook; local: BHH_STRIPE_CLAVE
+#   y BHH_STRIPE_SECRETO_WEBHOOK.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 source ./variables.sh

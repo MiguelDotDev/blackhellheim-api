@@ -4,7 +4,7 @@
 
 **Entrada**: «Quiero que un pago aprobado cree el borrador en Printful. Criterio: el pedido se crea como borrador con external_id; confirmar solo si la bandera real está activa.»
 
-**Bloqueado por**: HU-28 (pedidos y outbox, spec lista, no implementada), HU-29 (pago, spec lista, no implementada: produce el mensaje `pedido.pagado` al marcar pagado), HU-15 (cliente Printful, implementada), HU-17 (arte con URL pública, implementada). Cuenta y token de Printful son `[MANUAL]`. Alimenta a HU-32 (envíos, usa el `external_id`).
+**Bloqueado por**: HU-28 (pedidos y outbox, implementada: el mensaje `pedido.pagado` lleva `{pedidoId, usuarioId}` y las líneas del pedido aportan `DisenoId` y `VarianteId`), HU-29 (pago, spec lista, no implementada: dispara `MarcarPedidoPagado` de HU-28, que escribe `pedido.pagado`), HU-15 (cliente Printful, implementada), HU-17 (arte con URL pública, implementada). Cuenta y token de Printful son `[MANUAL]`. Alimenta a HU-32 (envíos, usa el `external_id`).
 
 ## Escenarios de uso y pruebas
 

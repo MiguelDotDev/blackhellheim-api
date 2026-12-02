@@ -29,7 +29,7 @@ public class PedidosCasosDeUsoPruebas
 
     private ManejadorObtenerPedido Obtener() => new(_pedidos, _catalogo, _contexto);
 
-    private ManejadorMarcarPedidoPagado Pagar() => new(_pedidos, _catalogo, TimeProvider.System, _contexto);
+    private ManejadorMarcarPedidoPagado Pagar() => new(_pedidos, new RepositorioPagosEnMemoria(), _catalogo, TimeProvider.System, _contexto);
 
     private ManejadorRecalcularPedidoPendiente Recalcular() => new(_pedidos, _catalogo, _precios, Cotizador(), TimeProvider.System, _contexto);
 
@@ -379,11 +379,12 @@ public class PedidosCasosDeUsoPruebas
     {
         var dto = await Creado();
 
-        var primero = await Pagar().Handle(new MarcarPedidoPagadoComando(dto.Id), default);
-        var segundo = await Pagar().Handle(new MarcarPedidoPagadoComando(dto.Id), default);
+        var primero = await Pagar().Handle(new MarcarPedidoPagadoComando(dto.Id, 57900), default);
+        var segundo = await Pagar().Handle(new MarcarPedidoPagadoComando(dto.Id, 57900), default);
 
-        Assert.Equal("Pagado", primero.Valor!.Estado);
-        Igual(primero.Valor!, segundo.Valor!);
+        Assert.Equal((ResultadoPago.Marcado, ResultadoPago.YaEstabaPagado), (primero.Valor!.Resultado, segundo.Valor!.Resultado));
+        Assert.Equal("Pagado", primero.Valor.Pedido.Estado);
+        Igual(primero.Valor.Pedido, segundo.Valor.Pedido);
         Assert.Equal(["pedido.creado", "pedido.pagado"], _pedidos.Mensajes.Select(m => m.Tipo));
         Assert.NotNull(_pedidos.Pedidos[0].PagadoUtc);
     }
@@ -394,15 +395,15 @@ public class PedidosCasosDeUsoPruebas
         var dto = await Creado();
         _pedidos.ConflictosPendientes = 1;
 
-        var r = await Pagar().Handle(new MarcarPedidoPagadoComando(dto.Id), default);
+        var r = await Pagar().Handle(new MarcarPedidoPagadoComando(dto.Id, 57900), default);
 
-        Assert.Equal("Pagado", r.Valor!.Estado);
+        Assert.Equal("Pagado", r.Valor!.Pedido.Estado);
         Assert.Single(_pedidos.Mensajes, m => m.Tipo == "pedido.pagado");
     }
 
     [Fact]
     public async Task MarcarPagadoUnPedidoInexistenteEsNoEncontrado() =>
-        Assert.Equal(TipoError.NoEncontrado, Falla(await Pagar().Handle(new MarcarPedidoPagadoComando(Guid.NewGuid()), default)).Tipo);
+        Assert.Equal(TipoError.NoEncontrado, Falla(await Pagar().Handle(new MarcarPedidoPagadoComando(Guid.NewGuid(), 57900), default)).Tipo);
 
     [Fact]
     public async Task UnPedidoCanceladoNoSePuedePagar()
@@ -410,9 +411,9 @@ public class PedidosCasosDeUsoPruebas
         var dto = await Creado();
         _pedidos.Pedidos[0].Cancelar(DateTimeOffset.UnixEpoch);
 
-        var e = Falla(await Pagar().Handle(new MarcarPedidoPagadoComando(dto.Id), default));
+        var r = await Pagar().Handle(new MarcarPedidoPagadoComando(dto.Id, 57900), default);
 
-        Assert.Equal(TipoError.Conflicto, e.Tipo);
+        Assert.Equal(ResultadoPago.NoPagable, r.Valor!.Resultado);
         Assert.DoesNotContain(_pedidos.Mensajes, m => m.Tipo == "pedido.pagado");
     }
 
@@ -436,7 +437,7 @@ public class PedidosCasosDeUsoPruebas
     public async Task RecalcularUnPedidoPagadoEsConflictoYNoCambiaNada()
     {
         var dto = await Creado();
-        await Pagar().Handle(new MarcarPedidoPagadoComando(dto.Id), default);
+        await Pagar().Handle(new MarcarPedidoPagadoComando(dto.Id, 57900), default);
         _precios.TipoCambio = 25m;
         _cache.Entradas.Clear();
 

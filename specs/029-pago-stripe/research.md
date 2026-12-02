@@ -1,13 +1,32 @@
 # Investigación 029 (Fase 0)
-Sin llamadas reales; los nombres de campos y eventos de Stripe son **suposiciones a verificar** con una cuenta de prueba (`[MANUAL]`).
+Verificada contra la documentación oficial de Stripe el 2026-12-02, sin llamadas a la API. Varias páginas se sirvieron en español y se leyeron mediante un agente de lectura web: las citas de ellas son traducción o paráfrasis.
 
+## Decisiones
 | Tema | Decisión | Motivo / alternativas |
 |---|---|---|
-| Cliente de Stripe | HTTP directo (`POST /v1/checkout/sessions`, formulario `application/x-www-form-urlencoded`, `Authorization: Bearer <clave>`), sin SDK | Sin dependencia nueva (principio IV); el SDK `Stripe.net` (MIT) quedaría como alternativa si crece el uso. |
-| Sesión | `mode=payment`, `currency=mxn`, una sola línea con el total del pedido (`unit_amount` en centavos), `payment_method_types[]` tomados de `Stripe__MetodosPago` (por omisión `card` y `oxxo`; SPEI/`customer_balance` queda fuera hasta verificarlo: puede exigir un cliente de Stripe), `client_reference_id` = id del pedido, `metadata[pedido_id]`, `expires_at` a `Stripe__HorasExpiracion` (24 h) y `payment_method_options[oxxo][expires_after_days]` = `Stripe__DiasVigenciaOxxo` (3, a verificar), `success_url`/`cancel_url` de configuración | OXXO y SPEI son pagos diferidos. Una sola línea evita discrepancias de redondeo; el detalle vive en el pedido. |
-| Firma del webhook | Cabecera `Stripe-Signature: t=<marca>,v1=<hex>`; HMAC-SHA256 de `"{t}.{cuerpo}"` con el secreto `whsec`; tolerancia 5 min; comparación en tiempo constante; se acepta cualquier `v1` válido | Esquema documentado de Stripe; verificación propia, igual que HU-22. |
-| Eventos | `checkout.session.completed` (`payment_status` = `paid` o `unpaid`), `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired` | Cubren tarjeta y pagos diferidos. |
-| Idempotencia | Se reutiliza `EventosWebhook` y `RecibirWebhook` de HU-22 con proveedor `stripe` e id de evento `evt_...`, y consumidores `IManejadorEventoProveedor` | Constitución VI; una sola política de reintentos. |
-| Intentos | Tabla `IntentosPago` (Creado/Pendiente/Pagado/Fallido/Expirado) | Permite reintentar un pago y reconciliar. |
-| Monto | Se compara `amount_total` (centavos) con `TotalMxn × 100` del pedido antes de marcar pagado | CE-003; defensa ante manipulación. |
-| Dependencias | Ninguna nueva | Principio IV. |
+| Cliente de Stripe | HTTP directo (`POST /v1/checkout/sessions`, formulario, `Authorization: Bearer <clave>`), sin SDK | Sin dependencia nueva (principio IV); `Stripe.net` (MIT) como alternativa. |
+| Sesión | `mode=payment`, una línea en `mxn` con el total (`unit_amount` en centavos), `payment_method_types[]` de `Stripe__MetodosPago`, `client_reference_id` = id del pedido, `metadata[pedido_id]`, `expires_at`, `payment_method_options[oxxo][expires_after_days]`, `success_url`/`cancel_url` | Una línea evita discrepancias de redondeo. |
+| Expiración | `Stripe__HorasExpiracion` = 23 (1–23) | Stripe admite de 30 min a 24 h desde la creación; 24 exactas quedan en el límite y un desfase de reloj podría rechazar la sesión. |
+| OXXO | `Stripe__DiasVigenciaOxxo` = 3 (1–7; Stripe usa 5 si se omite); se omite OXXO si el total sale de 10–10 000 MXN | Límites documentados. |
+| SPEI | Fuera | En Checkout, las transferencias en México (`customer_balance`) requieren indicar un cliente de Stripe y manejan fondos parciales o sobrantes. |
+| Firma | `t` y `v1` de `Stripe-Signature`; HMAC-SHA256 de `"{t}.{cuerpo crudo}"` con el secreto `whsec_…` como texto; 5 min en ambos sentidos; tiempo constante | Verificación propia, como HU-22. |
+| Idempotencia | `EventosWebhook` y `RecibirWebhook` de HU-22, proveedor `stripe`, id `evt_…` | Constitución VI. |
+| Doble «Pagar» | Índice único de intento vigente; la perdedora devuelve la URL ganadora | No depende de `Idempotency-Key` de Stripe, cuyos parámetros (`expires_at`) cambiarían entre peticiones. |
+
+## Verificado en la documentación
+| Hecho | Fuente |
+|---|---|
+| `expires_at`: «anywhere from 30 minutes to 24 hours after Checkout Session creation»; por omisión 24 h | https://docs.stripe.com/api/checkout/sessions/create |
+| `payment_status`: `paid`, `unpaid`, `no_payment_required`; `status`: `open`, `complete` (el pago puede seguir en proceso), `expired` | https://docs.stripe.com/api/checkout/sessions/object |
+| OXXO: mínimo 10 MXN, máximo 10 000 MXN, solo MXN; confirmación al siguiente día hábil; **sin reembolsos** totales ni parciales | https://docs.stripe.com/payments/oxxo |
+| OXXO en Checkout: `checkout.session.completed` al generar el vale; `expires_after_days` 1–7 (5 por omisión), vence 23:59 hora de Ciudad de México; `async_payment_failed` cuando el vale vence o el pago falla | https://docs.stripe.com/payments/oxxo/accept-a-payment?payment-ui=checkout |
+| Firma: `t=…,v1=…` (puede haber varios `v1`; `v0` solo en pruebas y se ignora), `t.cuerpo`, HMAC-SHA256, cuerpo sin modificar, tolerancia por omisión de las bibliotecas 5 min, comparación en tiempo constante | https://docs.stripe.com/webhooks y https://docs.stripe.com/webhooks/signature |
+| Significado de `checkout.session.completed`, `async_payment_succeeded`, `async_payment_failed`, `expired` | https://docs.stripe.com/api/events/types |
+| Entregas duplicadas y sin orden garantizado; solo 2xx cuenta como éxito; reintentos hasta 3 días | https://docs.stripe.com/webhooks |
+| Transferencias en Checkout (México) requieren cliente | https://docs.stripe.com/payments/bank-transfers y https://docs.stripe.com/payments/mx-bank-transfers |
+
+## Sin verificar (probar con cuenta de prueba, T003)
+- Que el `completed` de OXXO traiga exactamente `payment_status=unpaid` y `status=complete` (se infiere de las definiciones; la página de OXXO no lo dice).
+- Campos tal como llegan en el evento: `amount_total`, `currency` (minúsculas), `client_reference_id`, `payment_intent` (aparecen en el objeto de ejemplo, no en un evento real).
+- Longitud máxima de la URL de Checkout.
+- Qué pasa si se paga un vale OXXO ya vencido (no encontrado).
