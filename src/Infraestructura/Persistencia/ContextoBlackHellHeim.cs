@@ -2,6 +2,7 @@ using BlackHellHeim.Dominio.Autenticacion;
 using BlackHellHeim.Dominio.Carritos;
 using BlackHellHeim.Dominio.Disenos;
 using BlackHellHeim.Dominio.Mockups;
+using BlackHellHeim.Dominio.Pedidos;
 using BlackHellHeim.Dominio.Precios;
 using BlackHellHeim.Dominio.Tiendas;
 using BlackHellHeim.Dominio.Webhooks;
@@ -31,6 +32,10 @@ public class ContextoBlackHellHeim(DbContextOptions<ContextoBlackHellHeim> opcio
 
     public DbSet<Carrito> Carritos => Set<Carrito>();
     public DbSet<LineaCarrito> LineasCarrito => Set<LineaCarrito>();
+
+    public DbSet<Pedido> Pedidos => Set<Pedido>();
+    public DbSet<LineaPedido> LineasPedido => Set<LineaPedido>();
+    public DbSet<MensajeSalida> MensajesSalida => Set<MensajeSalida>();
 
     protected override void OnModelCreating(ModelBuilder constructor)
     {

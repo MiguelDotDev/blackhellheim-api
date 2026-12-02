@@ -8,3 +8,14 @@
 | Estados | `PendientePago, Pagado, EnProduccion, Enviado, Entregado, Cancelado, Reembolsado` como texto en base de datos | Legibles y estables; transiciones en el dominio. |
 | Concurrencia | Violación del índice único → releer y devolver el existente | Mismo patrón que HU-22 y HU-17. |
 | Dependencias | Ninguna nueva | Principio IV. |
+
+## Decisiones de la implementación (fuera de la letra de la spec)
+- **HU-24 y HU-26 ya existen**: se reutiliza `IRepositorioCarritos` (resolución diseño+variante, `MotivosLinea`, `DetallarAsync`, vaciado del carrito) y `ManejadorCotizarEnvio` (recotización con caché y tipo de cambio de HU-20), sin duplicar reglas. Al crear, el carrito del servidor se vacía solo si la creación fue la primera.
+- **Líneas**: la misma pareja (diseño, variante) repetida suma cantidades y el total no puede pasar de `Carrito__MaxCantidad`.
+- **Huella**: SHA-256 de método, domicilio recortado y líneas fusionadas y ordenadas (slug en minúsculas); el orden de las líneas no cambia la huella.
+- **Repetición**: con clave ya usada y misma huella se devuelve el pedido guardado sin recalcular (aunque cambien precios o el tipo de cambio); con otra huella, 409.
+- **Concurrencia**: el estado del pedido es token de concurrencia; pagar dos veces a la vez escribe un solo `pedido.pagado`, y refrescar montos no puede pisar un pago simultáneo.
+- **Contrato**: se añadieron `502` y `504` a `POST /pedidos` (fallas de Printful al recotizar, igual que en HU-26), `format: double` en los montos, y los campos obligatorios del cuerpo se declaran `[tipo, 'null']` para que un campo faltante dé 400 con ProblemDetails (igual que en 013, 016, 024 y 026). `Idempotency-Key` es obligatoria en el contrato; se lee como opcional y un transformador la marca `required` para que su ausencia sea un 400 uniforme.
+- **Estado del domicilio**: obligatorio aquí (HU-30 lo usará para Printful), a diferencia de la cotización.
+- **Teléfono**: solo se exige que no esté vacío y que quepa en 20 caracteres; el formato queda para T002 `[MANUAL]`.
+- **Sin servicios externos**: esta HU solo llama a Printful para recotizar el envío (cotización de solo lectura de HU-26); no crea borradores ni toca Stripe.

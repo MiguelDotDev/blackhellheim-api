@@ -1,5 +1,4 @@
 openapi: 3.1.1
-x-pendiente: true  # historia aún no implementada; la prueba de contrato la omite (quitar al implementar)
 info:
   title: BlackHellHeim API — pedidos
   version: 0.8.0
@@ -54,8 +53,20 @@ paths:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
+        '502':
+          description: Printful no pudo recotizar el envío
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '503':
-          description: Sin tipo de cambio o Printful no disponible
+          description: Sin tipo de cambio o Printful saturado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '504':
+          description: Printful no respondió a tiempo
           content:
             application/problem+json:
               schema:
@@ -116,24 +127,25 @@ components:
       required: [destinatario, telefono, calle, ciudad, estado, codigoPostal]
       properties:
         destinatario:
-          type: string
+          type: [string, 'null']
         telefono:
-          type: string
+          type: [string, 'null']
         calle:
-          type: string
+          type: [string, 'null']
         ciudad:
-          type: string
+          type: [string, 'null']
         estado:
-          type: string
+          type: [string, 'null']
         codigoPostal:
-          type: string
-          description: Cinco dígitos.
+          type: [string, 'null']
+          description: Obligatorio, exactamente cinco dígitos; no se valida que exista.
     LineaPedidoSolicitud:
       type: object
       required: [disenoSlug, varianteId, cantidad]
       properties:
         disenoSlug:
-          type: string
+          type: [string, 'null']
+          description: Obligatorio; si falta responde 400 (ProblemDetails).
         varianteId:
           type: string
           format: uuid
@@ -143,17 +155,17 @@ components:
           description: De 1 a 10.
     CrearPedidoSolicitud:
       type: object
-      required: [lineas, domicilio, metodoEnvioId]
       properties:
         lineas:
-          type: array
+          type: [array, 'null']
+          description: Obligatoria, de 1 a 20 líneas; si falta responde 400 (ProblemDetails).
           items:
             $ref: '#/components/schemas/LineaPedidoSolicitud'
         domicilio:
           $ref: '#/components/schemas/DomicilioSolicitud'
         metodoEnvioId:
-          type: string
-          description: Id de un método devuelto por la cotización de envío (HU-26).
+          type: [string, 'null']
+          description: Obligatorio; id de un método devuelto por la cotización de envío (HU-26), que el servidor recotiza.
     LineaPedidoDto:
       type: object
       required: [disenoSlug, varianteId, cantidad, precioUnitarioMxn]
@@ -168,6 +180,7 @@ components:
           format: int32
         precioUnitarioMxn:
           type: number
+          format: double
     PedidoDto:
       type: object
       required: [id, estado, lineas, subtotalMxn, envioMxn, totalMxn, domicilio, metodoEnvioNombre, creadoUtc]
@@ -184,10 +197,13 @@ components:
             $ref: '#/components/schemas/LineaPedidoDto'
         subtotalMxn:
           type: number
+          format: double
         envioMxn:
           type: number
+          format: double
         totalMxn:
           type: number
+          format: double
         domicilio:
           $ref: '#/components/schemas/DomicilioSolicitud'
         metodoEnvioNombre:

@@ -80,7 +80,7 @@ Meta: Carrito, cotización de envío y checkout con sesión obligatoria. Rama: `
 | HU | Repos | Comp. | Horas | Prio | Historia | Criterio de aceptación | Spec | Estado |
 |---|---|---|---|---|---|---|---|---|
 | 24 | api + web | BE FE | 12 | M | Como visitante, quiero un carrito que se conserve. | Sin sesión el carrito vive en el navegador; al iniciar sesión se fusiona con el del servidor. | specs/024-carrito-servidor | Hecha (parte API; falta el FE en blackhellheim-web, T003) |
-| 26 | api | BE | 8 | M | Quiero cotizar el envío con Printful. | Devuelve métodos con días estimados, costo en MXN y aviso de posibles cargos aduanales. | specs/026-cotizar-envio (formato de Printful contrastado con su documentación, no con la cuenta real; falta T003 [MANUAL]) | Hecha |
+| 26 | api | BE | 8 | M | Quiero cotizar el envío con Printful. | Devuelve métodos con días estimados, costo en MXN y aviso de posibles cargos aduanales. | specs/026-cotizar-envio (T003 [MANUAL] hecha: verificado con Printful real en producción; ver ffa11d9) | Hecha |
 | 27 | web | FE | 13 | M | Como cliente, quiero un checkout con dirección mexicana, envío cotizado y resumen, y que me pida iniciar sesión si no la tengo. | Un visitante que llega al pago es enviado a iniciar sesión o registrarse y regresa al checkout con el carrito intacto; muestra el total antes de pagar. El botón Pagar se conecta en la historia 29. |  | Pendiente |
 
 ## Sprint 8 · 6–12 nov · 36 h
@@ -89,7 +89,7 @@ Meta: Pedido, pago con Stripe y borrador en Printful. Rama: `sprint/08`.
 
 | HU | Repos | Comp. | Horas | Prio | Historia | Criterio de aceptación | Spec | Estado |
 |---|---|---|---|---|---|---|---|---|
-| 28 | api | BE DB | 12 | M | Quiero pedidos con estados e idempotencia. | Reintentar un pago no duplica el pedido; el precio queda congelado al pagar; solo usuarios autenticados crean pedidos. |  | Pendiente |
+| 28 | api | BE DB | 12 | M | Quiero pedidos con estados e idempotencia. | Reintentar un pago no duplica el pedido; el precio queda congelado al pagar; solo usuarios autenticados crean pedidos. | specs/028-pedidos (T002 [MANUAL] pendiente: confirmar con la titular los datos mínimos del domicilio) | Hecha |
 | 29 | api + web | BE FE CI | 14 | M | Como cliente, quiero pagar con Stripe. | Crea la sesión de Stripe Checkout, redirige, valida el webhook y marca el pedido pagado; los pagos diferidos (OXXO, SPEI) quedan pendientes. |  | Pendiente |
 | 30 | api | BE | 10 | M | Quiero que un pago aprobado cree el borrador en Printful. | El pedido se crea como borrador con external_id; confirmar solo si la bandera real está activa. |  | Pendiente |
 
