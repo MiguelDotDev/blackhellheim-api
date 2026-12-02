@@ -53,7 +53,7 @@ public sealed record CotizarEnvioComando(CotizarEnvioSolicitud Solicitud) : ICom
 public sealed partial class ValidadorCotizarEnvio(OpcionesCarrito opciones) : IValidadorSolicitud<CotizarEnvioComando>
 {
     [GeneratedRegex(@"^[0-9]{5}$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex CincoDigitos();
+    internal static partial Regex CincoDigitos();
 
     public IReadOnlyList<ErrorCampo> Validar(CotizarEnvioComando c)
     {
