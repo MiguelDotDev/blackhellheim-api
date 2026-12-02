@@ -31,4 +31,4 @@
 Caso de uso con Printful y repositorio dobles (éxito sin confirmar, confirmar con bandera, repetido, falla temporal reintentable, falla definitiva, pedido cancelado, diseño sin arte), despachador con reloj falso (espera creciente, tope de intentos), SQL Server (10 despachadores concurrentes, CE-002), adaptador con JSON de ejemplo.
 
 ## Bloqueos y [MANUAL]
-Bloqueado por HU-28 y HU-29 (no implementadas). `[MANUAL]`: token y verificación de Printful, URL pública del arte, decisión de encender la bandera real.
+HU-28 implementada (outbox: `pedido.pagado` con `{pedidoId, usuarioId}`; líneas con `DisenoId` y `VarianteId`). Bloqueado por HU-29 (no implementada). `[MANUAL]`: token y verificación de Printful, URL pública del arte, decisión de encender la bandera real.
