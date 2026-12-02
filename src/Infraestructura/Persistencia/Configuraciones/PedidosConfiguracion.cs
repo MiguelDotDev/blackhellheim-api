@@ -20,7 +20,8 @@ public sealed class PedidoConfiguracion : IEntityTypeConfiguration<Pedido>
         c.Property(x => x.HuellaCuerpo).IsRequired().HasColumnType("char(64)");
         c.Property(x => x.SubtotalMxn).HasColumnType("decimal(18,2)");
         c.Property(x => x.EnvioMxn).HasColumnType("decimal(18,2)");
-        c.Property(x => x.TotalMxn).HasColumnType("decimal(18,2)");
+        // También token de concurrencia (HU-29): el total no puede cambiar entre compararlo con lo cobrado y marcar pagado.
+        c.Property(x => x.TotalMxn).HasColumnType("decimal(18,2)").IsConcurrencyToken();
         c.Property(x => x.MetodoEnvioId).IsRequired().HasMaxLength(60).IsUnicode(false);
         c.Property(x => x.MetodoEnvioNombre).IsRequired().HasMaxLength(100);
         c.Property(x => x.DestinatarioNombre).IsRequired().HasMaxLength(120);

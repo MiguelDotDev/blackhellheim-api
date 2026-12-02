@@ -1,5 +1,4 @@
 openapi: 3.1.1
-x-pendiente: true  # historia aún no implementada; la prueba de contrato la omite (quitar al implementar)
 info:
   title: BlackHellHeim API — pago con Stripe
   version: 0.8.0
@@ -7,7 +6,7 @@ paths:
   /pedidos/{id}/pago:
     post:
       operationId: iniciarPago
-      summary: Crea (o reutiliza) la sesión de Stripe Checkout del pedido
+      summary: Reutiliza la sesión vigente (sin recalcular) o recalcula y crea una sesión de Stripe Checkout
       security:
         - bearer: []
       parameters:
@@ -24,6 +23,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SesionPagoDto'
+        '400':
+          description: Al recalcular, una línea o el método de envío ya no está disponible, o ningún método de pago admite el total
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
         '401':
           description: Sin sesión
           content:
@@ -37,7 +42,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
         '409':
-          description: El pedido no está en PendientePago
+          description: El pedido no está en PendientePago, tiene un pago pendiente (ficha OXXO) o un cobro en revisión manual
           content:
             application/problem+json:
               schema:
@@ -49,7 +54,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
         '503':
-          description: Stripe no configurado o saturado
+          description: Stripe no configurado o saturado, o tipo de cambio no disponible
           content:
             application/problem+json:
               schema:
@@ -85,7 +90,7 @@ paths:
               type: object
       responses:
         '200':
-          description: Evento aceptado (o repetido, ya procesado)
+          description: Evento aceptado, repetido ya procesado, o caso definitivo registrado para revisión
         '400':
           description: Cuerpo no JSON o sin id o tipo de evento
           content:
@@ -111,7 +116,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ProblemDetails'
         '500':
-          description: Un consumidor falló; Stripe puede reintentar
+          description: Un consumidor falló o el evento aún está en curso; Stripe reintenta
           content:
             application/problem+json:
               schema:

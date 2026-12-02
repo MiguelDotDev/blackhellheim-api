@@ -63,6 +63,18 @@ public sealed record ErrorUniforme(
     public static ErrorUniforme ProveedorTiempoAgotado(string idCorrelacion) =>
         new(TipoError.ProveedorTiempoAgotado, "proveedor_tiempo_agotado", "El proveedor de impresión tardó demasiado en responder.", null, idCorrelacion);
 
+    public static ErrorUniforme PasarelaFallo(string idCorrelacion) =>
+        new(TipoError.ProveedorFallo, "pasarela_fallo", "La pasarela de pago no pudo atender la solicitud.", null, idCorrelacion);
+
+    public static ErrorUniforme PasarelaSaturada(string idCorrelacion) =>
+        new(TipoError.ProveedorSaturado, "pasarela_saturada", "La pasarela de pago está limitando las solicitudes. Intenta de nuevo en unos segundos.", null, idCorrelacion);
+
+    public static ErrorUniforme PasarelaTiempoAgotado(string idCorrelacion) =>
+        new(TipoError.ProveedorTiempoAgotado, "pasarela_tiempo_agotado", "La pasarela de pago tardó demasiado en responder.", null, idCorrelacion);
+
+    public static ErrorUniforme PagoNoConfigurado(string idCorrelacion) =>
+        new(TipoError.NoDisponible, "pago_no_configurado", "El pago no está configurado.", null, idCorrelacion);
+
     public static ErrorUniforme Arte(TipoError tipo, string codigo, string mensaje, string idCorrelacion) =>
         new(tipo, codigo, mensaje, null, idCorrelacion);
 

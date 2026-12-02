@@ -29,6 +29,6 @@ Criterio independiente: con Printful doble, un mensaje `pedido.pagado` deja el b
 - [ ] T013 [BE] `dotnet build`/`dotnet test` en verde, `Printful__ConfirmarPedidosReales` sin valor real en `compose.yaml`, tareas marcadas, fila de `docs/scrum/backlog.md` = Hecha y commit `HU-30: borrador en Printful`.
 
 ## Dependencias y paralelismo
-Bloqueado por HU-28 (outbox, pedido) y HU-29 (produce `pedido.pagado`); Fase 2 bloquea el resto. MVP = fases 1–3.
+HU-28 implementada (consume `pedido.pagado` `{pedidoId, usuarioId}`; líneas con `DisenoId` y `VarianteId`). Bloqueado por HU-29 (marca el pedido pagado); Fase 2 bloquea el resto. MVP = fases 1–3.
 
 **Trazabilidad**: RF-001→T008; RF-002→T004; RF-003→T003; RF-004→T005,T009–T010; RF-005→T006,T008; RF-006→todas; CE-001→T009; CE-002→T011; CE-003→T011.

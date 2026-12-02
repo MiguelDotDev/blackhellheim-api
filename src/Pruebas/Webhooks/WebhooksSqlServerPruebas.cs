@@ -41,9 +41,13 @@ public class WebhooksSqlServerPruebas(ContenedorSqlServer sql)
             return await Manejador(contexto, consumidor).Handle(new("printful", "ev-1", "mockup_task_finished", Cuerpo), default);
         })));
 
-        Assert.All(resultados, r => Assert.True(r.EsExito));
+        // Las que llegan con el evento en curso responden error (HU-29); al reintentar ya lo ven procesado.
         Assert.Equal(1, consumidor.Llamadas);
-        Assert.Equal(1, resultados.Count(r => !r.Valor!.Repetido));
+        Assert.Equal(1, resultados.Count(r => r.EsExito && !r.Valor!.Repetido));
+        Assert.All(resultados.Where(r => r.EsExito && r.Valor!.Repetido), r => Assert.Equal(BlackHellHeim.Dominio.Webhooks.EstadoEvento.Procesado, r.Valor!.Estado));
+        await using (var otro = Contexto(cadena))
+            Assert.True((await Manejador(otro, consumidor).Handle(new("printful", "ev-1", "mockup_task_finished", Cuerpo), default)).Valor!.Repetido);
+        Assert.Equal(1, consumidor.Llamadas);
         Assert.Equal(1, await sql.ConsultarEscalarAsync<int>(cadena, "SELECT COUNT(*) FROM EventosWebhook"));
         Assert.Equal("Procesado", await sql.ConsultarEscalarAsync<string>(cadena, "SELECT Estado FROM EventosWebhook"));
     }
@@ -69,7 +73,8 @@ public class WebhooksSqlServerPruebas(ContenedorSqlServer sql)
             return await Manejador(contexto, consumidor).Handle(new("printful", "ev-1", "mockup_task_finished", Cuerpo), default);
         })));
 
-        Assert.All(resultados, r => Assert.True(r.EsExito));
+        // Quien no logra reclamarlo mientras otro lo procesa responde error (HU-29).
+        Assert.Equal(1, resultados.Count(r => r.EsExito && !r.Valor!.Repetido));
         Assert.Equal(2, consumidor.Llamadas); // el intento fallido + un único reintento
         Assert.Equal("Procesado", await sql.ConsultarEscalarAsync<string>(cadena, "SELECT Estado FROM EventosWebhook"));
     }
