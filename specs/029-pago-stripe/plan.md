@@ -12,7 +12,7 @@
 | II | Cumple: contrato completo antes del código. |
 | III | Cumple (ver Pruebas). |
 | IV | Cumple: HTTP directo, sin SDK. |
-| V | Cumple: el monto sale del pedido; se compara con lo cobrado antes de marcar pagado. |
+| V | Cumple: el monto sale del pedido; moneda y monto cobrados se comparan antes de marcar pagado. |
 | VI | Cumple: firma verificada, evento idempotente, outbox al pagar. |
 | VII | Cumple: Stripe solo por `IPasarelaPago`; pruebas con doble. |
 | VIII | Cumple: clave y secreto solo por configuración (`Stripe__ClaveSecreta`, `Stripe__SecretoWebhook`); pago solo con sesión. |
@@ -20,16 +20,17 @@
 
 ## Decisiones
 1. `IPasarelaPago.CrearSesionAsync(SolicitudSesionPago)` → `SesionPago(Id, Url, ExpiraUtc)`; adaptador `PasarelaPagoStripe` con `HttpClient` y manejo de errores como el de Printful (502/503/504).
-2. `IniciarPago`: valida dueña y estado, llama a `RecalcularPedidoPendiente` (HU-28), reutiliza el intento vigente si existe o crea sesión e intento.
-3. Endpoint `POST /webhooks/stripe` con su `VerificadorFirmaStripe`; reutiliza `RecibirWebhook` y la tabla de eventos de HU-22.
-4. Consumidores `ManejadorPagoStripe` por tipo de evento: marcan el intento y, si procede y el monto coincide, llaman a `MarcarPedidoPagado` (HU-28).
-5. Opciones `Stripe__ClaveSecreta`, `Stripe__SecretoWebhook`, `Stripe__UrlExito`, `Stripe__UrlCancelacion`, `Stripe__MetodosPago` (`card`,`oxxo`), `Stripe__DiasVigenciaOxxo` (3), `Stripe__HorasExpiracion` (24) validadas al arrancar; sin clave el pago responde 503, sin secreto el webhook responde 503.
+2. `IniciarPago`: valida dueña y estado; con intento `Pendiente` o alerta → 409; con intento `Creado` sin vencer devuelve su URL sin recalcular. Solo si va a crear sesión recalcula (cálculo de `RecalcularPedidoPendiente`, refactorizado para no guardar por separado), crea la sesión y guarda **en un solo `SaveChanges`** el pedido refrescado, el intento nuevo y el anterior vencido como `Expirado`. El índice único de intento vigente hace perder a la petición simultánea completa (también su total); esta relee y devuelve la URL ganadora. Su sesión huérfana nunca se entrega a nadie y vence sola.
+3. Endpoint `POST /webhooks/stripe` con `VerificadorFirmaStripe` sobre los bytes crudos; reutiliza `RecibirWebhook` y la tabla de eventos de HU-22. `RecibirWebhook` cambia: evento no procesado que no se puede reclamar → fallo (500), no `Repetido` con 200; se ajustan sus pruebas.
+4. `ManejadorPagoStripe`: busca el intento por `SesionStripeId` y llama a `MarcarPedidoPagadoComando(PedidoId, ImporteEsperadoCentavos)` (solo tras comprobar `currency = mxn`). El comando distingue `Marcado`, `YaEstabaPagado` (Pagado o posterior), `ImporteDistinto` y `NoPagable`; pedido, mensaje outbox e intento se guardan en una sola transacción y cada reintento por concurrencia relee pedido e intento. Errores temporales → excepción (500); definitivos → alerta o aviso y 200.
+5. Concurrencia: `Pedido.Estado` y `Pedido.TotalMxn` son tokens de concurrencia.
+6. Opciones validadas al arrancar: `Stripe__ClaveSecreta`, `Stripe__SecretoWebhook`, `Stripe__UrlExito`, `Stripe__UrlCancelacion`, `Stripe__MetodosPago` (una sola variable separada por comas, `card,oxxo`; solo se admiten esos dos), `Stripe__DiasVigenciaOxxo` (3; rango 1–7), `Stripe__HorasExpiracion` (23; rango 1–23: Stripe admite hasta 24 h y 24 queda en el límite). Sin clave el pago responde 503; sin secreto el webhook responde 503.
 
 ## Estructura
-`Dominio/Pagos`, `Aplicacion/Pagos`, `Infraestructura/Pagos` (adaptador, verificador, repositorio), `Api/Endpoints/PagosEndpoints.cs`, migración `AgregarIntentosPago`.
+`Dominio/Pagos`, `Aplicacion/Pagos`, `Infraestructura/Pagos` (adaptador, verificador, repositorio), `Api/Endpoints/PagosEndpoints.cs`, migración `AgregarIntentosPago`. Se tocan además `Aplicacion/Pedidos` (comando y recálculo), `Aplicacion/Webhooks` y la configuración EF de `Pedido`.
 
 ## Pruebas
-Verificador (válida, alterada, ausente, mal formada, marca de tiempo vieja o futura), `IniciarPago` con pasarela doble (éxito, sesión reutilizada, pedido ajeno/inexistente/no pendiente, Stripe caído), consumidores por evento (pagado, diferido, async éxito/fallo, expirado, monto distinto, sesión desconocida), endpoint del webhook (200/400/401/413/500/503), SQL Server (20 entregas paralelas, CE-002), contrato.
+Primero las pruebas: firma (válida, alterada, ausente, mal formada, vieja, futura, varios `v1`; cuerpo crudo), `IniciarPago` con pasarela doble, dos «Pagar» simultáneos, pagar y recalcular a la vez, consumidores por evento, evento en curso, endpoint (200/400/401/413/500/503), SQL Server (20 entregas paralelas, índices únicos), migración y contrato.
 
-## Bloqueos y [MANUAL]
-Bloqueado por HU-28 (no implementada: sin ella no se puede construir `IniciarPago` ni `MarcarPedidoPagado`). `[MANUAL]`: cuenta de Stripe, claves (de prueba y reales), activar tarjeta/OXXO/SPEI, registrar el webhook con URL pública (HU-25/HU-40), secretos en Azure y en los flujos de CI (etiqueta CI de la historia).
+## Dependencias y [MANUAL]
+HU-28 está implementada. `[MANUAL]`: cuenta de Stripe, claves (prueba y reales), activar tarjeta y OXXO, registrar el webhook en `https://bhh-api.nicedune-918af756.westus3.azurecontainerapps.io/webhooks/stripe` y cargar los secretos en Azure y local (runbook, paso 3). Sin secretos en GitHub: CI no llama a Stripe y el despliegue usa OIDC.
