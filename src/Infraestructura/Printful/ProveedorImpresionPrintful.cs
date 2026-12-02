@@ -111,7 +111,7 @@ public sealed partial class ProveedorImpresionPrintful(
 
     /// <summary>
     /// Tarifas de envío (HU-26): <c>POST /v2/shipping-rates</c>, según la documentación v2 (leída el 2026-12-01; research.md de la 026).
-    /// Solo <c>country_code</c> es obligatorio en el destinatario (MX no exige <c>state_code</c>); los importes llegan como cadena. Sin verificar con Printful real.
+    /// Solo <c>country_code</c> es obligatorio en el destinatario (MX no exige <c>state_code</c>); los importes llegan como cadena. Verificado con Printful real (T003).
     /// </summary>
     public async Task<IReadOnlyList<TarifaProveedor>> CotizarEnvioAsync(SolicitudCotizacion solicitud, CancellationToken cancelacion)
     {
