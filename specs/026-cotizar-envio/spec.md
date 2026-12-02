@@ -9,9 +9,9 @@
 ## Escenarios de uso y pruebas
 
 ### HU 1 — Cotizar el envío de un carrito (P1)
-1. **Dado** una clienta con sesión, un domicilio mexicano (código postal, estado, ciudad) y líneas de diseño, variante y cantidad, **cuando** pide la cotización, **entonces** recibe la lista de métodos de envío con nombre, días estimados (mínimo y máximo), costo en MXN y el aviso de posibles cargos aduanales.
+1. **Dado** una clienta con sesión, un domicilio mexicano (código postal y ciudad; el estado es opcional) y líneas de diseño, variante y cantidad, **cuando** pide la cotización, **entonces** recibe la lista de métodos de envío con nombre, días estimados (mínimo y máximo), costo en MXN y el aviso de posibles cargos aduanales.
 2. Los costos se redondean hacia arriba al peso entero y se calculan siempre en el servidor; el cliente no envía montos.
-3. Domicilio incompleto o con código postal inválido (no 5 dígitos) → `400`; diseño inexistente o no publicado, variante inexistente o inactiva, o variante que no pertenece al diseño → `400`; sin líneas → `400`; sin sesión → `401`.
+3. Domicilio incompleto (ciudad y código postal son obligatorios; el estado es opcional) o con código postal que no tenga cinco dígitos → `400`. Solo se exigen los cinco dígitos: no se valida que el código postal exista (lo resuelve Printful); diseño inexistente o no publicado, variante inexistente o inactiva, o variante que no pertenece al diseño → `400`; sin líneas → `400`; sin sesión → `401`.
 
 ### HU 2 — Fallas del proveedor y del tipo de cambio (P1)
 Si Printful no responde, está saturado o no ofrece métodos para ese domicilio, la respuesta es `502`/`503`/`504` (o lista vacía con un mensaje claro cuando simplemente no hay métodos); sin tipo de cambio disponible → `503`. Nunca se inventa un costo.
