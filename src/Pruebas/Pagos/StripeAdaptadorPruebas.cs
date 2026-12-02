@@ -1,0 +1,183 @@
+using System.Net;
+using System.Security.Cryptography;
+using System.Text;
+using BlackHellHeim.Aplicacion.Comun.Errores;
+using BlackHellHeim.Aplicacion.Pagos;
+using BlackHellHeim.Infraestructura.Pagos;
+using BlackHellHeim.Pruebas.Dobles;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+using Xunit;
+
+namespace BlackHellHeim.Pruebas.Pagos;
+
+/// <summary>T007, T010 y T012: opciones, adaptador (HTTP simulado) y firma. Stripe nunca se llama.</summary>
+public class StripeAdaptadorPruebas
+{
+    private static readonly string Secreto = "whsec_" + Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
+    private static readonly DateTimeOffset Ahora = new(2026, 12, 2, 10, 0, 0, TimeSpan.Zero);
+    private const string Cuerpo = """{"id":"evt_1","type":"checkout.session.completed"}""";
+
+    public static string Firmar(string secreto, string cuerpo, long t) =>
+        Convert.ToHexStringLower(HMACSHA256.HashData(Encoding.UTF8.GetBytes(secreto), Encoding.UTF8.GetBytes($"{t}.{cuerpo}")));
+
+    private static bool Valida(string? cabecera, string cuerpo = Cuerpo) =>
+        VerificadorFirmaStripe.EsValida(Secreto, Encoding.UTF8.GetBytes(cuerpo), cabecera, Ahora);
+
+    private static string Cabecera(int desfase = 0)
+    {
+        var t = Ahora.ToUnixTimeSeconds() + desfase;
+        return $"t={t},v1={Firmar(Secreto, Cuerpo, t)}";
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-300)]
+    [InlineData(300)]
+    public void LaFirmaValidaDentroDeLaToleranciaSeAcepta(int desfase) => Assert.True(Valida(Cabecera(desfase)));
+
+    [Theory]
+    [InlineData(-301)]
+    [InlineData(301)]
+    public void UnaMarcaViejaOFuturaSeRechaza(int desfase) => Assert.False(Valida(Cabecera(desfase)));
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("basura")]
+    [InlineData("t=abc,v1=00")]
+    [InlineData("v1=0000")]
+    [InlineData("t=99999999999999999999,v1=00")]
+    [InlineData("t=9223372036854775807,v1=00")]
+    public void UnaCabeceraAusenteOMalFormadaSeRechaza(string? cabecera) => Assert.False(Valida(cabecera));
+
+    [Fact]
+    public void UnCuerpoAlteradoOReformateadoSeRechaza()
+    {
+        Assert.False(Valida(Cabecera(), Cuerpo.Replace("evt_1", "evt_2")));
+        Assert.False(Valida(Cabecera(), Cuerpo.Replace(",", ", ")));
+    }
+
+    [Fact]
+    public void BastaUnV1ValidoYSeIgnoranOtrosEsquemas()
+    {
+        var t = Ahora.ToUnixTimeSeconds();
+        var buena = Firmar(Secreto, Cuerpo, t);
+        var mala = new string('0', 64);
+        Assert.True(Valida($"t={t},v1={mala},v1=zz,v1={buena},otro=x"));
+        Assert.False(Valida($"t={t},v0={buena}"));
+        Assert.False(Valida($"t={t},v1={Firmar("whsec_otro", Cuerpo, t)}"));
+        Assert.False(VerificadorFirmaStripe.EsValida("", Encoding.UTF8.GetBytes(Cuerpo), $"t={t},v1={Firmar("", Cuerpo, t)}", Ahora));
+    }
+
+    // --- Opciones ---
+    private static OpcionesStripe Opciones() => new() { ClaveSecreta = "clave-de-relleno", UrlExito = "https://web.test/exito", UrlCancelacion = "https://web.test/cancelado" };
+
+    [Fact]
+    public void LosValoresPorOmisionSonValidosYSinClaveElPagoNoEstaDisponible()
+    {
+        var o = new OpcionesStripe();
+        o.Validar();
+        Assert.Equal(["card", "oxxo"], o.Metodos());
+        Assert.Equal((3, 23), (o.DiasVigenciaOxxo, o.HorasExpiracion));
+        Assert.False(o.PagoDisponible);
+        Assert.True(Opciones().PagoDisponible);
+        var sinUrl = Opciones();
+        sinUrl.UrlExito = "";
+        Assert.False(sinUrl.PagoDisponible);
+    }
+
+    [Fact]
+    public void LosMetodosSeLeenDeUnaSolaVariableSeparadaPorComas()
+    {
+        var o = Opciones();
+        o.MetodosPago = " Card , oxxo,card";
+        o.Validar();
+        Assert.Equal(["card", "oxxo"], o.Metodos());
+    }
+
+    [Theory]
+    [InlineData("", 3, 23, "https://web.test/a")]
+    [InlineData("card,spei", 3, 23, "https://web.test/a")]
+    [InlineData("card", 0, 23, "https://web.test/a")]
+    [InlineData("card", 8, 23, "https://web.test/a")]
+    [InlineData("card", 3, 0, "https://web.test/a")]
+    [InlineData("card", 3, 24, "https://web.test/a")]
+    [InlineData("card", 3, 23, "no-es-url")]
+    public void LasOpcionesFueraDeRangoImpidenArrancar(string metodos, int dias, int horas, string url)
+    {
+        var o = Opciones();
+        (o.MetodosPago, o.DiasVigenciaOxxo, o.HorasExpiracion, o.UrlExito) = (metodos, dias, horas, url);
+        Assert.Throws<InvalidOperationException>(o.Validar);
+    }
+
+    // --- Adaptador ---
+    private sealed class Manejador(Func<HttpResponseMessage> responder) : HttpMessageHandler
+    {
+        public HttpRequestMessage? Peticion { get; private set; }
+        public Dictionary<string, string> Formulario { get; private set; } = [];
+
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c)
+        {
+            Peticion = r;
+            Formulario = (await r.Content!.ReadAsStringAsync(c)).Split('&').Select(p => p.Split('='))
+                .ToDictionary(p => WebUtility.UrlDecode(p[0]), p => WebUtility.UrlDecode(p[1]));
+            return responder();
+        }
+    }
+
+    private static PasarelaPagoStripe Pasarela(Manejador m) => new(new HttpClient(m), Microsoft.Extensions.Options.Options.Create(Opciones()),
+        new RelojFalso(Ahora), new ContextoEjecucionFalso { IdCorrelacion = "c" }, NullLogger<PasarelaPagoStripe>.Instance);
+
+    private static HttpResponseMessage Json(HttpStatusCode estado, string json) => new(estado) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
+
+    [Fact]
+    public async Task EnviaElFormularioDeCheckoutYLeeLaSesion()
+    {
+        var pedido = Guid.NewGuid();
+        var expira = Ahora.AddHours(23).ToUnixTimeSeconds();
+        var m = new Manejador(() => Json(HttpStatusCode.OK, $$"""{"id":"cs_test_a","url":"https://checkout.stripe.test/a","expires_at":{{expira}}}"""));
+
+        var s = await Pasarela(m).CrearSesionAsync(new(pedido, 57900, ["card", "oxxo"]), default);
+
+        Assert.Equal(new SesionPago("cs_test_a", "https://checkout.stripe.test/a", Ahora.AddHours(23)), s);
+        Assert.Equal("https://api.stripe.com/v1/checkout/sessions", m.Peticion!.RequestUri!.ToString());
+        Assert.Equal("Bearer clave-de-relleno", m.Peticion.Headers.Authorization!.ToString());
+        var f = m.Formulario;
+        Assert.Equal(("payment", "mxn", "57900", "1"), (f["mode"], f["line_items[0][price_data][currency]"], f["line_items[0][price_data][unit_amount]"], f["line_items[0][quantity]"]));
+        Assert.Equal(("card", "oxxo", "3"), (f["payment_method_types[0]"], f["payment_method_types[1]"], f["payment_method_options[oxxo][expires_after_days]"]));
+        Assert.Equal((pedido.ToString(), pedido.ToString(), expira.ToString()), (f["client_reference_id"], f["metadata[pedido_id]"], f["expires_at"]));
+        Assert.Equal(("https://web.test/exito", "https://web.test/cancelado"), (f["success_url"], f["cancel_url"]));
+    }
+
+    [Fact]
+    public async Task SinOxxoNoEnviaSuVigencia()
+    {
+        var m = new Manejador(() => Json(HttpStatusCode.OK, """{"id":"cs","url":"https://c.test","expires_at":1}"""));
+        await Pasarela(m).CrearSesionAsync(new(Guid.NewGuid(), 500, ["card"]), default);
+        Assert.DoesNotContain(m.Formulario.Keys, k => k.Contains("oxxo"));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest, """{"error":{"code":"x"}}""", TipoError.ProveedorFallo)]
+    [InlineData(HttpStatusCode.InternalServerError, "", TipoError.ProveedorFallo)]
+    [InlineData(HttpStatusCode.TooManyRequests, "", TipoError.ProveedorSaturado)]
+    [InlineData(HttpStatusCode.OK, "no es json", TipoError.ProveedorFallo)]
+    [InlineData(HttpStatusCode.OK, """{"id":"cs"}""", TipoError.ProveedorFallo)]
+    public async Task LosFallosDeStripeSeTraducen(HttpStatusCode estado, string cuerpo, TipoError tipo)
+    {
+        var e = await Assert.ThrowsAsync<ExcepcionCasoDeUso>(() => Pasarela(new Manejador(() => Json(estado, cuerpo))).CrearSesionAsync(new(Guid.NewGuid(), 500, ["card"]), default));
+        Assert.Equal(tipo, e.Error.Tipo);
+        Assert.StartsWith("pasarela_", e.Error.Codigo);
+    }
+
+    [Fact]
+    public async Task SinRespuestaATiempoEsTiempoAgotadoYSinRedEsFallo()
+    {
+        async Task<TipoError> Con(Exception x) => (await Assert.ThrowsAsync<ExcepcionCasoDeUso>(
+            () => Pasarela(new Manejador(() => throw x)).CrearSesionAsync(new(Guid.NewGuid(), 500, ["card"]), default))).Error.Tipo;
+
+        Assert.Equal(TipoError.ProveedorTiempoAgotado, await Con(new TaskCanceledException()));
+        Assert.Equal(TipoError.ProveedorFallo, await Con(new HttpRequestException()));
+    }
+}

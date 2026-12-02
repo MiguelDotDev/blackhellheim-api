@@ -63,6 +63,14 @@ services:
       Mockups__TiempoMaximoMinutos: ${BHH_MOCKUPS_TIEMPO_MAXIMO:-30}
       # Tipo de cambio (historia 020): opcional; sin token el precio usa el último tipo de cambio guardado o responde 503.
       Banxico__Token: ${BHH_BANXICO_TOKEN:-}
+      # Stripe (HU-29): opcional; sin clave o sin URLs el pago responde 503 y sin secreto /webhooks/stripe responde 503.
+      Stripe__ClaveSecreta: ${BHH_STRIPE_CLAVE:-}
+      Stripe__SecretoWebhook: ${BHH_STRIPE_SECRETO_WEBHOOK:-}
+      Stripe__UrlExito: ${BHH_STRIPE_URL_EXITO:-}
+      Stripe__UrlCancelacion: ${BHH_STRIPE_URL_CANCELACION:-}
+      Stripe__MetodosPago: ${BHH_STRIPE_METODOS:-card,oxxo}
+      Stripe__DiasVigenciaOxxo: ${BHH_STRIPE_DIAS_OXXO:-3}
+      Stripe__HorasExpiracion: ${BHH_STRIPE_HORAS_EXPIRACION:-23}
       # Almacén de arte (historia 017): por omisión Azurite del compose; en producción, la cadena de la Storage Account.
       AlmacenArchivos__CadenaConexion: ${BHH_ALMACEN_CADENA:-UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://azurite}
     ports:

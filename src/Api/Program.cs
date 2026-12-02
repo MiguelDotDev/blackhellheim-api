@@ -27,6 +27,7 @@ builder.Services.AgregarMockups(builder.Configuration);
 builder.Services.AgregarCarritos(builder.Configuration);
 builder.Services.AgregarEnvios(builder.Configuration);
 builder.Services.AgregarPedidos();
+builder.Services.AgregarPagos(builder.Configuration);
 builder.Services.AddHostedService<SembradoAdministrador>();
 
 builder.Services.AddProblemDetails(opciones => opciones.CustomizeProblemDetails = OpcionesProblemDetails.Configurar);
@@ -71,6 +72,7 @@ app.MapearCatalogo();
 app.MapearCarrito();
 app.MapearEnvios();
 app.MapearPedidos();
+app.MapearPagos();
 app.MapearWebhooks();
 app.MapearMockupsAdmin();
 app.MapearSaludBaseDatos();

@@ -41,6 +41,9 @@ public static class TraductorProblemas
             TipoError.Bloqueado => ("Cuenta bloqueada", error.Mensaje),
             TipoError.Prohibido => ("Acceso prohibido", error.Mensaje),
             TipoError.PrecondicionFallida => ("Versión desactualizada", error.Mensaje),
+            TipoError.ProveedorFallo or TipoError.ProveedorSaturado or TipoError.ProveedorTiempoAgotado
+                when error.Codigo.StartsWith("pasarela_", StringComparison.Ordinal) => ("Pasarela de pago no disponible", error.Mensaje),
+            TipoError.NoDisponible when error.Codigo == "pago_no_configurado" => ("Pago no disponible", error.Mensaje),
             TipoError.ProveedorFallo => ("Proveedor de impresión con fallo", error.Mensaje),
             TipoError.ProveedorSaturado => ("Proveedor de impresión saturado", error.Mensaje),
             TipoError.ProveedorTiempoAgotado => ("Proveedor de impresión sin respuesta", error.Mensaje),

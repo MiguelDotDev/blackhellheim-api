@@ -26,6 +26,12 @@
 5. Concurrencia: `Pedido.Estado` y `Pedido.TotalMxn` son tokens de concurrencia.
 6. Opciones validadas al arrancar: `Stripe__ClaveSecreta`, `Stripe__SecretoWebhook`, `Stripe__UrlExito`, `Stripe__UrlCancelacion`, `Stripe__MetodosPago` (una sola variable separada por comas, `card,oxxo`; solo se admiten esos dos), `Stripe__DiasVigenciaOxxo` (3; rango 1–7), `Stripe__HorasExpiracion` (23; rango 1–23: Stripe admite hasta 24 h y 24 queda en el límite). Sin clave el pago responde 503; sin secreto el webhook responde 503.
 
+Decisiones tomadas al implementar:
+- `IntentoPago.Estado` es token de concurrencia: un `completed` sin pagar que llegue a la vez que el cobro no puede pisarlo.
+- Sin `Stripe__UrlExito` o `Stripe__UrlCancelacion` el pago responde 503 (no impide arrancar); una URL no vacía e inválida sí.
+- La pasarela no reintenta: repetir la creación dejaría sesiones de más.
+- Un interbloqueo (1205) al guardar el inicio del pago cuenta como carrera perdida.
+
 ## Estructura
 `Dominio/Pagos`, `Aplicacion/Pagos`, `Infraestructura/Pagos` (adaptador, verificador, repositorio), `Api/Endpoints/PagosEndpoints.cs`, migración `AgregarIntentosPago`. Se tocan además `Aplicacion/Pedidos` (comando y recálculo), `Aplicacion/Webhooks` y la configuración EF de `Pedido`.
 

@@ -3,38 +3,38 @@
 Etiquetas: [BE] [DB] [CI] [MANUAL]. Pruebas primero (constitución III). Formato: `- [ ] Tnnn [P] [USn] [etiqueta] descripción con ruta`.
 
 ## Fase 1: Preparación
-- [ ] T001 [BE] Prueba de contrato de `contratos/openapi.yaml` en `src/Pruebas/Api` (falla hasta tener los endpoints); al final quitar `x-pendiente`.
-- [ ] T002 [BE] Antes de codificar, releer `research.md`: lo marcado como no verificado se aísla en el adaptador o se prueba en T003.
-- [ ] T003 [MANUAL] Crear la cuenta de Stripe, obtener claves de prueba, activar tarjeta y OXXO (SPEI no) y registrar el webhook en `https://bhh-api.nicedune-918af756.westus3.azurecontainerapps.io/webhooks/stripe` con los cuatro eventos `checkout.session.*`. Cargar en Azure los secretos `stripe-clave` y `stripe-webhook` enlazados como `Stripe__ClaveSecreta` y `Stripe__SecretoWebhook` (`secretref`); en local, `BHH_STRIPE_CLAVE` y `BHH_STRIPE_SECRETO_WEBHOOK` (runbook, paso 3). Nada en GitHub ni en el repositorio.
+- [x] T001 [BE] Prueba de contrato de `contratos/openapi.yaml` en `src/Pruebas/Api` (falla hasta tener los endpoints); al final quitar `x-pendiente`.
+- [x] T002 [BE] Antes de codificar, releer `research.md`: lo marcado como no verificado se aísla en el adaptador o se prueba en T003.
+- [ ] T003 [MANUAL] Crear la cuenta de Stripe, obtener claves de prueba, activar tarjeta y OXXO (SPEI no) y registrar el webhook en `https://bhh-api.nicedune-918af756.westus3.azurecontainerapps.io/webhooks/stripe` con los cuatro eventos `checkout.session.*`. Cargar en Azure los secretos `stripe-clave` y `stripe-webhook` enlazados como `Stripe__ClaveSecreta` y `Stripe__SecretoWebhook` (`secretref`); en local, `BHH_STRIPE_CLAVE` y `BHH_STRIPE_SECRETO_WEBHOOK` (runbook, paso 3). Nada en GitHub ni en el repositorio. **[MANUAL] pendiente**: confirmar con esos eventos reales los puntos sin verificar de `research.md` (las pruebas usan la forma documentada, no capturada).
 
 ## Fase 2: Base común
-- [ ] T004 [P] [DB] Pruebas: transiciones de `IntentoPago`; migración aplicada (cuenta de migraciones), `SesionStripeId` único y un solo intento vigente por pedido (SQL Server real).
-- [ ] T005 [DB] Dominio `src/Dominio/Pagos`: `IntentoPago` (transiciones y alerta de `modelo-datos.md`).
-- [ ] T006 [DB] Configuración EF y migración `AgregarIntentosPago`; `Pedido.TotalMxn` como token de concurrencia.
-- [ ] T007 [BE] Puerto `IPasarelaPago` en `src/Aplicacion/Pagos`, opciones `Stripe__*` con pruebas de validación (rangos, `Stripe__MetodosPago` = "card,oxxo") y `src/Api/Comun/RegistroPagos.cs`.
+- [x] T004 [P] [DB] Pruebas: transiciones de `IntentoPago`; migración aplicada (cuenta de migraciones), `SesionStripeId` único y un solo intento vigente por pedido (SQL Server real).
+- [x] T005 [DB] Dominio `src/Dominio/Pagos`: `IntentoPago` (transiciones y alerta de `modelo-datos.md`).
+- [x] T006 [DB] Configuración EF y migración `AgregarIntentosPago`; `Pedido.TotalMxn` como token de concurrencia.
+- [x] T007 [BE] Puerto `IPasarelaPago` en `src/Aplicacion/Pagos`, opciones `Stripe__*` con pruebas de validación (rangos, `Stripe__MetodosPago` = "card,oxxo") y `src/Api/Comun/RegistroPagos.cs`.
 
 ## Fase 3: US1 iniciar el pago (P1)
 Criterio independiente: con pasarela doble, pagar un pedido pendiente devuelve la URL y reutiliza la sesión vigente.
-- [ ] T008 [P] [BE] [US1] Pruebas de `IniciarPago` y del endpoint: éxito (monto = total recalculado en centavos); sesión vigente reutilizada sin recalcular ni llamar a Stripe; sesión vencida, expirada o fallida → recalcula y crea otra; intento `Pendiente` → 409 sin sesión ni recálculo; pedido con alerta → 409; ajeno o inexistente → 404; no `PendientePago` → 409; línea o método no disponible → 400; total fuera de límites de OXXO → sesión solo con tarjeta; sin sesión → 401; Stripe caído → 502/504 sin cambios en el pedido; sin clave → 503.
-- [ ] T009 [P] [BE] [US1] Pruebas con SQL Server real: dos «Pagar» simultáneos → un solo intento vigente y la misma URL; pagar y recalcular a la vez → nunca queda un pedido pagado con total distinto de lo cobrado.
-- [ ] T010 [BE] [US1] Adaptador `PasarelaPagoStripe` en `src/Infraestructura/Pagos` (HTTP directo, formulario, sin dependencias nuevas) con pruebas de la petición y de JSON de ejemplo escritas antes.
-- [ ] T011 [BE] [US1] `IniciarPago`, refactor del recálculo de HU-28 para guardar pedido e intento juntos y `src/Api/Endpoints/PagosEndpoints.cs`.
+- [x] T008 [P] [BE] [US1] Pruebas de `IniciarPago` y del endpoint: éxito (monto = total recalculado en centavos); sesión vigente reutilizada sin recalcular ni llamar a Stripe; sesión vencida, expirada o fallida → recalcula y crea otra; intento `Pendiente` → 409 sin sesión ni recálculo; pedido con alerta → 409; ajeno o inexistente → 404; no `PendientePago` → 409; línea o método no disponible → 400; total fuera de límites de OXXO → sesión solo con tarjeta; sin sesión → 401; Stripe caído → 502/504 sin cambios en el pedido; sin clave → 503.
+- [x] T009 [P] [BE] [US1] Pruebas con SQL Server real: dos «Pagar» simultáneos → un solo intento vigente y la misma URL; pagar y recalcular a la vez → nunca queda un pedido pagado con total distinto de lo cobrado.
+- [x] T010 [BE] [US1] Adaptador `PasarelaPagoStripe` en `src/Infraestructura/Pagos` (HTTP directo, formulario, sin dependencias nuevas) con pruebas de la petición y de JSON de ejemplo escritas antes.
+- [x] T011 [BE] [US1] `IniciarPago`, refactor del recálculo de HU-28 para guardar pedido e intento juntos y `src/Api/Endpoints/PagosEndpoints.cs`.
 
 ## Fase 4: US2 webhook firmado (P1)
 Criterio independiente: la firma inválida se rechaza y el evento repetido no se reprocesa.
-- [ ] T012 [P] [BE] [US2] Pruebas de `VerificadorFirmaStripe`: válida, alterada, ausente, mal formada, vieja y futura (más de 5 min), varios `v1` (uno válido), `v0` ignorado, cuerpo crudo (reformatear el JSON la invalida). La comparación usa `CryptographicOperations.FixedTimeEquals` (se revisa en código).
-- [ ] T013 [P] [BE] [US2] Pruebas del endpoint (200/400/401/413/500/503) y de `RecibirWebhook`: evento en curso → error, huérfano → se reclama; actualizar las pruebas de HU-22 que esperaban 200 en curso.
-- [ ] T014 [BE] [US2] `VerificadorFirmaStripe`, `POST /webhooks/stripe` y el cambio de `RecibirWebhook`.
+- [x] T012 [P] [BE] [US2] Pruebas de `VerificadorFirmaStripe`: válida, alterada, ausente, mal formada, vieja y futura (más de 5 min), varios `v1` (uno válido), `v0` ignorado, cuerpo crudo (reformatear el JSON la invalida). La comparación usa `CryptographicOperations.FixedTimeEquals` (se revisa en código).
+- [x] T013 [P] [BE] [US2] Pruebas del endpoint (200/400/401/413/500/503) y de `RecibirWebhook`: evento en curso → error, huérfano → se reclama; actualizar las pruebas de HU-22 que esperaban 200 en curso.
+- [x] T014 [BE] [US2] `VerificadorFirmaStripe`, `POST /webhooks/stripe` y el cambio de `RecibirWebhook`.
 
 ## Fase 5: US3 marcar pagado y pagos diferidos (P1)
 Criterio independiente: cada evento deja el intento y el pedido en el estado esperado, sin duplicar.
-- [ ] T015 [P] [BE] [US3] Pruebas de `MarcarPedidoPagado` con importe esperado: coincide → `Marcado`; distinto → `ImporteDistinto` sin cambios; recálculo entre lectura y guardado → relee y vuelve a comparar; `Pagado`, `EnProduccion`, `Enviado`, `Entregado` → `YaEstabaPagado`; `Cancelado`, `Reembolsado` → `NoPagable`.
-- [ ] T016 [P] [BE] [US3] Pruebas de `ManejadorPagoStripe`: completed `paid` → `Pagado`; completed `unpaid` → `Pendiente`; `unpaid` sobre intento final → aviso sin cambios; async éxito (también sobre intento `Expirado`) → `Pagado`; async fallo → `Fallido`; expired → `Expirado`; moneda o monto distinto → alerta persistida sin marcar pagado; sesión desconocida o evento antes que el pedido → 200 con aviso y `client_reference_id`; segunda sesión pagada → `PagoDuplicado` con `PaymentIntent` y monto; pedido en producción → sin 500; pedido cancelado → alerta; fallo al guardar → nada queda a medias y el reintento completa.
-- [ ] T017 [BE] [US3] `ManejadorPagoStripe : IManejadorEventoProveedor` (proveedor `stripe`, cuatro eventos) y el cambio de `MarcarPedidoPagadoComando` (actualizar sus llamadores y pruebas de HU-28).
-- [ ] T018 [P] [BE] [US3] SQL Server real en `src/Pruebas/Pagos`: 20 entregas paralelas del mismo evento (reintentando las que den error) → un pedido pagado y un `pedido.pagado` (CE-002); dos sesiones pagadas a la vez → un pagado y un `PagoDuplicado`.
+- [x] T015 [P] [BE] [US3] Pruebas de `MarcarPedidoPagado` con importe esperado: coincide → `Marcado`; distinto → `ImporteDistinto` sin cambios; recálculo entre lectura y guardado → relee y vuelve a comparar; `Pagado`, `EnProduccion`, `Enviado`, `Entregado` → `YaEstabaPagado`; `Cancelado`, `Reembolsado` → `NoPagable`.
+- [x] T016 [P] [BE] [US3] Pruebas de `ManejadorPagoStripe`: completed `paid` → `Pagado`; completed `unpaid` → `Pendiente`; `unpaid` sobre intento final → aviso sin cambios; async éxito (también sobre intento `Expirado`) → `Pagado`; async fallo → `Fallido`; expired → `Expirado`; moneda o monto distinto → alerta persistida sin marcar pagado; sesión desconocida o evento antes que el pedido → 200 con aviso y `client_reference_id`; segunda sesión pagada → `PagoDuplicado` con `PaymentIntent` y monto; pedido en producción → sin 500; pedido cancelado → alerta; fallo al guardar → nada queda a medias y el reintento completa.
+- [x] T017 [BE] [US3] `ManejadorPagoStripe : IManejadorEventoProveedor` (proveedor `stripe`, cuatro eventos) y el cambio de `MarcarPedidoPagadoComando` (actualizar sus llamadores y pruebas de HU-28).
+- [x] T018 [P] [BE] [US3] SQL Server real en `src/Pruebas/Pagos`: 20 entregas paralelas del mismo evento (reintentando las que den error) → un pedido pagado y un `pedido.pagado` (CE-002); dos sesiones pagadas a la vez → un pagado y un `PagoDuplicado`.
 
 ## Fase 6: Cierre
-- [ ] T019 [BE] [CI] Quitar `x-pendiente`, `dotnet build`/`dotnet test` en verde, `Stripe__*` en `compose.yaml` (`${BHH_STRIPE_CLAVE:-}`, `${BHH_STRIPE_SECRETO_WEBHOOK:-}`) y `.env.example` sin valores; sin secretos nuevos en los flujos de CI. Tareas marcadas, fila de `docs/scrum/backlog.md` en Hecha para la parte API y commit `HU-29: pago con Stripe`.
+- [x] T019 [BE] [CI] Quitar `x-pendiente`, `dotnet build`/`dotnet test` en verde, `Stripe__*` en `compose.yaml` (`${BHH_STRIPE_CLAVE:-}`, `${BHH_STRIPE_SECRETO_WEBHOOK:-}`) y `.env.example` sin valores; sin secretos nuevos en los flujos de CI. Tareas marcadas, fila de `docs/scrum/backlog.md` en Hecha para la parte API y commit `HU-29: pago con Stripe`.
 
 ## Dependencias y paralelismo
 HU-28 implementada. Fase 2 bloquea el resto; US2 es independiente de US1; US3 necesita ambas. MVP = fases 1–5.

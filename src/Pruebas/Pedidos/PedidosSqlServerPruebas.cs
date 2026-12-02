@@ -191,13 +191,15 @@ public class PedidosSqlServerPruebas(ContenedorSqlServer sql)
         await using var _ = f;
         var id = (await Json(await Post(cliente(e.Ana), Cuerpo(e), "k1"))).GetProperty("id").GetGuid();
 
+        var centavos = await sql.ConsultarEscalarAsync<long>(e.Cadena, "SELECT CAST(TotalMxn * 100 AS bigint) FROM dbo.Pedidos");
+
         var resultados = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Task.Run(async () =>
         {
             using var a = ambito();
-            return await a.ServiceProvider.GetRequiredService<ISender>().Send(new MarcarPedidoPagadoComando(id));
+            return await a.ServiceProvider.GetRequiredService<ISender>().Send(new MarcarPedidoPagadoComando(id, centavos));
         })));
 
-        Assert.All(resultados, r => Assert.Equal("Pagado", r.Valor!.Estado));
+        Assert.All(resultados, r => Assert.Equal("Pagado", r.Valor!.Pedido.Estado));
         Assert.Equal(1, await Contar(e.Cadena, "MensajesSalida", "Tipo = 'pedido.creado'"));
         Assert.Equal(1, await Contar(e.Cadena, "MensajesSalida", "Tipo = 'pedido.pagado'"));
         Assert.Equal(1, await Contar(e.Cadena, "Pedidos", "Estado = 'Pagado' AND PagadoUtc IS NOT NULL"));

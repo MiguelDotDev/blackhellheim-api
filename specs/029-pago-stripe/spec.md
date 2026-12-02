@@ -1,6 +1,6 @@
 # Especificación 029: Pagar con Stripe (parte API)
 
-**Historia**: HU-29 (Sprint 8) · **Repos**: api + web (**este documento cubre solo la parte API**; la etiqueta CI se cubre con las tareas `[MANUAL]` de secretos) · **Estado**: Spec lista · **Creada**: 2026-11-12
+**Historia**: HU-29 (Sprint 8) · **Repos**: api + web (**este documento cubre solo la parte API**; la etiqueta CI se cubre con las tareas `[MANUAL]` de secretos) · **Estado**: Parte API implementada · **Creada**: 2026-11-12
 
 **Entrada**: «Como cliente, quiero pagar con Stripe. Criterio: crea la sesión de Stripe Checkout, redirige, valida el webhook y marca el pedido pagado; los pagos diferidos (OXXO, SPEI) quedan pendientes.»
 
