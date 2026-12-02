@@ -139,7 +139,7 @@ public class WebhooksPruebas : IClassFixture<FabricaApiPruebas>
     }
 
     [Fact]
-    public async Task UnEventoEnCursoNoSeReprocesaPeroUnoHuerfanoSi()
+    public async Task UnEventoEnCursoRespondeErrorSinReprocesarYUnoHuerfanoSeReclama()
     {
         var c = new ConsumidorFalso("printful", "mockup_task_finished");
         var (m, repo, reloj) = Manejador(c);
@@ -147,7 +147,7 @@ public class WebhooksPruebas : IClassFixture<FabricaApiPruebas>
         await repo.AgregarAsync(EventoWebhook.Crear("printful", "ev-1", "mockup_task_finished", Cuerpo, reloj.Ahora), default);
 
         var enCurso = await m.Handle(Cmd(), default);
-        Assert.True(enCurso.Valor!.Repetido);
+        Assert.False(enCurso.EsExito); // HU-29: un 200 haría que el proveedor dejara de reintentar un evento sin terminar
         Assert.Equal(0, c.Llamadas);
 
         reloj.Ahora = reloj.Ahora.AddMinutes(6);

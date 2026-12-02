@@ -2,6 +2,7 @@ using BlackHellHeim.Dominio.Autenticacion;
 using BlackHellHeim.Dominio.Carritos;
 using BlackHellHeim.Dominio.Disenos;
 using BlackHellHeim.Dominio.Mockups;
+using BlackHellHeim.Dominio.Pagos;
 using BlackHellHeim.Dominio.Pedidos;
 using BlackHellHeim.Dominio.Precios;
 using BlackHellHeim.Dominio.Tiendas;
@@ -36,6 +37,7 @@ public class ContextoBlackHellHeim(DbContextOptions<ContextoBlackHellHeim> opcio
     public DbSet<Pedido> Pedidos => Set<Pedido>();
     public DbSet<LineaPedido> LineasPedido => Set<LineaPedido>();
     public DbSet<MensajeSalida> MensajesSalida => Set<MensajeSalida>();
+    public DbSet<IntentoPago> IntentosPago => Set<IntentoPago>();
 
     protected override void OnModelCreating(ModelBuilder constructor)
     {

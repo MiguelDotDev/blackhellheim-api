@@ -370,6 +370,82 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                     b.ToTable("TareasMockup", "dbo");
                 });
 
+            modelBuilder.Entity("BlackHellHeim.Dominio.Pagos.IntentoPago", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ActualizadoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Alerta")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTimeOffset>("CreadoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Estado")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(12)");
+
+                    b.Property<DateTimeOffset>("ExpiraUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Metodo")
+                        .HasMaxLength(30)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("MonedaCobrada")
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<long>("MontoCentavos")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("MontoCobradoCentavos")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PaymentIntentId")
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<Guid>("PedidoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SesionStripeId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2048)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(2048)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SesionStripeId")
+                        .IsUnique();
+
+                    b.HasIndex("PedidoId", "Estado");
+
+                    b.HasIndex(new[] { "PedidoId" }, "IX_IntentosPago_Vigente")
+                        .IsUnique()
+                        .HasFilter("[Estado] IN ('Creado','Pendiente')");
+
+                    b.ToTable("IntentosPago", "dbo");
+                });
+
             modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.LineaPedido", b =>
                 {
                     b.Property<Guid>("Id")
@@ -529,6 +605,7 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                         .HasColumnType("varchar(20)");
 
                     b.Property<decimal>("TotalMxn")
+                        .IsConcurrencyToken()
                         .HasColumnType("decimal(18,2)");
 
                     b.Property<Guid>("UsuarioId")
@@ -1025,6 +1102,15 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                     b.HasOne("BlackHellHeim.Dominio.Disenos.Diseno", null)
                         .WithMany()
                         .HasForeignKey("DisenoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Pagos.IntentoPago", b =>
+                {
+                    b.HasOne("BlackHellHeim.Dominio.Pedidos.Pedido", null)
+                        .WithMany()
+                        .HasForeignKey("PedidoId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });

@@ -84,6 +84,23 @@ El script falla si falta una variable. Crea los secretos `cadena-conexion`, `jwt
 **Printful (opcional)**: `Printful__Token` (secreto), `Printful__SecretoWebhook` (secreto) y `Printful__IdTienda` (no es secreto; en Azure se fija como variable de entorno de la app). Sin `Printful__IdTienda` los mockups fallan: el token es de cuenta y `POST/GET /v2/mockup-tasks` exigen la cabecera `X-PF-Store-Id`.
 Al terminar: `unset BHH_SQL_CLAVE BHH_JWT_CLAVE BHH_ADMIN_CORREO BHH_ADMIN_CLAVE`.
 
+**Stripe (HU-29) — [MANUAL]**, a mano (el script no lo carga; no hay secretos de Stripe en GitHub: la CI no llama a Stripe y el despliegue usa OIDC):
+1. En el panel de Stripe activa tarjeta y OXXO y crea un webhook a `https://bhh-api.nicedune-918af756.westus3.azurecontainerapps.io/webhooks/stripe` con `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` y `checkout.session.expired`.
+2. Carga la clave y el secreto de firma (`whsec_…`) desde tu terminal:
+   ```bash
+   read -rs BHH_STRIPE_CLAVE;            export BHH_STRIPE_CLAVE
+   read -rs BHH_STRIPE_SECRETO_WEBHOOK;  export BHH_STRIPE_SECRETO_WEBHOOK
+   az containerapp secret set -n bhh-api -g bhh-prod-rg -o none --secrets \
+     "stripe-clave=$BHH_STRIPE_CLAVE" "stripe-webhook=$BHH_STRIPE_SECRETO_WEBHOOK"
+   az containerapp update -n bhh-api -g bhh-prod-rg -o none --set-env-vars \
+     Stripe__ClaveSecreta=secretref:stripe-clave Stripe__SecretoWebhook=secretref:stripe-webhook \
+     "Stripe__MetodosPago=card,oxxo" "Stripe__UrlExito=<URL de éxito de la web>" "Stripe__UrlCancelacion=<URL de cancelación de la web>"
+   unset BHH_STRIPE_CLAVE BHH_STRIPE_SECRETO_WEBHOOK
+   ```
+   Opcionales: `Stripe__DiasVigenciaOxxo` (3) y `Stripe__HorasExpiracion` (23, máximo 23).
+3. En local usa claves de prueba en `.env`: `BHH_STRIPE_CLAVE` y `BHH_STRIPE_SECRETO_WEBHOOK`.
+4. Revisa a mano los intentos con alerta (`IntentosPago.Alerta`): los cobros con tarjeta se reembolsan en el panel; OXXO no admite reembolso por Stripe.
+
 ## 4. OIDC entre GitHub y Azure — **[SCRIPT]** `scripts/azure/configurar-oidc.sh` + **[MANUAL]** en GitHub
 
 ```bash

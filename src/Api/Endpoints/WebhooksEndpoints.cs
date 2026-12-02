@@ -3,6 +3,7 @@ using BlackHellHeim.Api.Comun;
 using BlackHellHeim.Aplicacion.Comun.Correlacion;
 using BlackHellHeim.Aplicacion.Comun.Errores;
 using BlackHellHeim.Aplicacion.Webhooks;
+using BlackHellHeim.Infraestructura.Pagos;
 using BlackHellHeim.Infraestructura.Printful;
 using BlackHellHeim.Infraestructura.Webhooks;
 using Mediator;
@@ -69,7 +70,63 @@ public static class WebhooksEndpoints
             .AllowAnonymous().WithName("recibirWebhookPrintful")
             .Accepts<Dictionary<string, object>>("application/json")
             .Produces(200).ProducesProblem(400).ProducesProblem(401).ProducesProblem(413).ProducesProblem(503).ProducesProblem(500);
+
+        rutas.MapPost("/webhooks/stripe", async (HttpContext h, ISender e, IOptions<OpcionesStripe> opciones, TimeProvider reloj,
+                IContextoEjecucion ctx, ILogger<ManejadorRecibirWebhook> registro, CancellationToken c) =>
+            {
+                string Id() => ctx.IdCorrelacion;
+                IResult Error(ErrorUniforme x) => TraductorProblemas.Traducir(x, h.Request.Path.Value ?? "/");
+
+                var secreto = opciones.Value.SecretoWebhook.Trim();
+                if (secreto.Length == 0)
+                    return Error(new(TipoError.NoDisponible, "webhook_no_configurado", "El webhook no está configurado.", null, Id()));
+
+                var cuerpo = await LeerAcotadoAsync(h.Request, c);
+                if (cuerpo is null)
+                    return Error(new(TipoError.ArchivoDemasiadoGrande, "webhook_demasiado_grande", "El cuerpo supera 1 MB.", null, Id()));
+
+                if (!VerificadorFirmaStripe.EsValida(secreto, cuerpo, h.Request.Headers["Stripe-Signature"].ToString(), reloj.GetUtcNow()))
+                    return Error(ErrorUniforme.NoAutenticado(Id()));
+
+                if (!TryLeerEventoStripe(cuerpo, out var idEvento, out var tipo))
+                    return Error(ErrorUniforme.DeValidacion([new("cuerpo", "Se esperaba un JSON objeto con «id» y «type».")], Id()));
+
+                var r = await e.Send(new RecibirWebhookComando("stripe", idEvento, tipo, System.Text.Encoding.UTF8.GetString(cuerpo)), c);
+                if (r.Valor is { CuerpoDistinto: true })
+                    registro.LogWarning("Evento stripe/{Id} repetido con cuerpo distinto; se conserva el primero.", idEvento);
+                return r.EsExito ? Results.Ok() : Error(r.Error!);
+            })
+            .AddOpenApiOperationTransformer((op, _, _) =>
+            {
+                op.Parameters ??= [];
+                op.Parameters.Add(new Microsoft.OpenApi.OpenApiParameter
+                {
+                    Name = "Stripe-Signature", In = Microsoft.OpenApi.ParameterLocation.Header, Required = true,
+                    Schema = new Microsoft.OpenApi.OpenApiSchema { Type = Microsoft.OpenApi.JsonSchemaType.String }
+                });
+                return Task.CompletedTask;
+            })
+            .AllowAnonymous().WithName("recibirWebhookStripe")
+            .Accepts<Dictionary<string, object>>("application/json")
+            .Produces(200).ProducesProblem(400).ProducesProblem(401).ProducesProblem(413).ProducesProblem(503).ProducesProblem(500);
         return rutas;
+    }
+
+    private static bool TryLeerEventoStripe(byte[] cuerpo, out string id, out string tipo)
+    {
+        id = tipo = "";
+        try
+        {
+            using var doc = JsonDocument.Parse(cuerpo);
+            if (doc.RootElement.ValueKind != JsonValueKind.Object) return false;
+            id = Texto(doc.RootElement, "id");
+            tipo = Texto(doc.RootElement, "type");
+            return id.Length is > 0 and <= 100 && tipo.Length is > 0 and <= 80;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
     }
 
     /// <summary>Lee el cuerpo crudo (que es lo que se firma) sin pasar de <see cref="MaxBytes"/>; null si lo excede.</summary>

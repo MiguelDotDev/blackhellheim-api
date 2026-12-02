@@ -7,8 +7,10 @@ using BlackHellHeim.Aplicacion.Comun.Correlacion;
 using BlackHellHeim.Aplicacion.Comun.Errores;
 using BlackHellHeim.Aplicacion.Comun.Validacion;
 using BlackHellHeim.Aplicacion.Envios;
+using BlackHellHeim.Aplicacion.Pagos;
 using BlackHellHeim.Aplicacion.Precios;
 using BlackHellHeim.Dominio.Disenos;
+using BlackHellHeim.Dominio.Pagos;
 using BlackHellHeim.Dominio.Pedidos;
 using Mediator;
 
@@ -51,8 +53,16 @@ public sealed record CrearPedidoComando(Guid UsuarioId, string? ClaveIdempotenci
 
 public sealed record ObtenerPedidoQuery(Guid UsuarioId, Guid PedidoId) : IQuery<ResultadoCasoDeUso<PedidoDto>>;
 
-/// <summary>Interno, para HU-29: congela los montos y escribe <c>pedido.pagado</c>.</summary>
-public sealed record MarcarPedidoPagadoComando(Guid PedidoId) : ICommand<ResultadoCasoDeUso<PedidoDto>>;
+/// <summary>Cobro confirmado por la pasarela sobre una sesión; viaja con el comando para guardarse en la misma transacción.</summary>
+public sealed record CobroSesion(string SesionId, string? Moneda, string? PaymentIntentId);
+
+public enum ResultadoPago { Marcado, YaEstabaPagado, ImporteDistinto, NoPagable }
+
+public sealed record ResultadoMarcarPago(ResultadoPago Resultado, PedidoDto Pedido);
+
+/// <summary>Interno, para HU-29: marca pagado solo si el importe cobrado es el total del pedido y escribe <c>pedido.pagado</c>.</summary>
+public sealed record MarcarPedidoPagadoComando(Guid PedidoId, long? ImporteCobradoCentavos, CobroSesion? Cobro = null)
+    : ICommand<ResultadoCasoDeUso<ResultadoMarcarPago>>;
 
 /// <summary>Interno, para HU-29 (RF-008): refresca montos de un pedido pendiente con precios y envío vigentes.</summary>
 public sealed record RecalcularPedidoPendienteComando(Guid PedidoId) : ICommand<ResultadoCasoDeUso<PedidoDto>>;
@@ -244,35 +254,60 @@ public sealed class ManejadorObtenerPedido(IRepositorioPedidos pedidos, IReposit
     }
 }
 
-public sealed class ManejadorMarcarPedidoPagado(IRepositorioPedidos pedidos, IRepositorioCarritos catalogo, TimeProvider reloj, IContextoEjecucion contexto)
-    : ICommandHandler<MarcarPedidoPagadoComando, ResultadoCasoDeUso<PedidoDto>>
+public sealed class ManejadorMarcarPedidoPagado(
+    IRepositorioPedidos pedidos, IRepositorioPagos pagos, IRepositorioCarritos catalogo, TimeProvider reloj, IContextoEjecucion contexto)
+    : ICommandHandler<MarcarPedidoPagadoComando, ResultadoCasoDeUso<ResultadoMarcarPago>>
 {
     private const int Intentos = 3;
 
-    public async ValueTask<ResultadoCasoDeUso<PedidoDto>> Handle(MarcarPedidoPagadoComando c, CancellationToken cancelacion)
+    public async ValueTask<ResultadoCasoDeUso<ResultadoMarcarPago>> Handle(MarcarPedidoPagadoComando c, CancellationToken cancelacion)
     {
-        for (var intento = 0; intento < Intentos; intento++)
+        for (var vuelta = 0; vuelta < Intentos; vuelta++)
         {
+            // Cada vuelta relee pedido e intento: tras un conflicto lo leído antes ya no vale.
             var pedido = await pedidos.ObtenerPorIdAsync(c.PedidoId, cancelacion);
-            if (pedido is null) return ResultadoCasoDeUso<PedidoDto>.Fallo(ErrorUniforme.NoEncontrado("No existe ese pedido.", contexto.IdCorrelacion));
+            if (pedido is null) return ResultadoCasoDeUso<ResultadoMarcarPago>.Fallo(ErrorUniforme.NoEncontrado("No existe ese pedido.", contexto.IdCorrelacion));
+            var intento = c.Cobro is null ? null : await pagos.ObtenerPorSesionAsync(c.Cobro.SesionId, cancelacion);
+            if (intento?.Estado == EstadoIntento.Pagado) return await Resultado(ResultadoPago.YaEstabaPagado, pedido, cancelacion); // la misma sesión ya registrada
 
-            bool cambio;
-            try
+            // El importe se compara sobre el mismo objeto que se guarda; TotalMxn es token de concurrencia.
+            var resultado = pedido.Estado switch
             {
-                cambio = pedido.MarcarPagado(reloj.GetUtcNow());
+                EstadoPedido.Cancelado or EstadoPedido.Reembolsado => ResultadoPago.NoPagable,
+                not EstadoPedido.PendientePago => ResultadoPago.YaEstabaPagado,
+                _ => c.ImporteCobradoCentavos == pedido.TotalMxn * 100 && (c.Cobro is null || string.Equals(c.Cobro.Moneda, "mxn", StringComparison.OrdinalIgnoreCase))
+                    ? ResultadoPago.Marcado : ResultadoPago.ImporteDistinto
+            };
+            AlertaPago? alerta = resultado switch
+            {
+                ResultadoPago.ImporteDistinto => AlertaPago.ImporteDistinto,
+                ResultadoPago.YaEstabaPagado => AlertaPago.PagoDuplicado,
+                ResultadoPago.NoPagable => AlertaPago.PedidoNoPagable,
+                _ => null
+            };
+            var ahora = reloj.GetUtcNow();
+            intento?.RegistrarCobro(c.ImporteCobradoCentavos, c.Cobro!.Moneda, c.Cobro.PaymentIntentId, alerta, ahora);
+
+            bool guardado;
+            if (resultado == ResultadoPago.Marcado)
+            {
+                pedido.MarcarPagado(ahora);
+                // Una sola transacción: el repositorio guarda pedido, mensaje y el intento cargado en la misma unidad de trabajo.
+                guardado = await pedidos.GuardarAsync(pedido, MensajeSalida.Crear(MensajeSalida.PedidoPagado, CalculoPedido.Carga(pedido), ahora), cancelacion);
             }
-            catch (ReglaDeNegocioException e)
+            else
             {
-                return ResultadoCasoDeUso<PedidoDto>.Fallo(ErrorUniforme.Conflicto(e.Message, contexto.IdCorrelacion));
+                guardado = intento is null || await pagos.GuardarAsync(intento, cancelacion);
             }
 
-            // Ya estaba pagado (o lo pagó otra petición antes): idempotente, sin segundo mensaje.
-            if (!cambio || await pedidos.GuardarAsync(pedido, MensajeSalida.Crear(MensajeSalida.PedidoPagado, CalculoPedido.Carga(pedido), reloj.GetUtcNow()), cancelacion))
-                return ResultadoCasoDeUso<PedidoDto>.Exito(await CalculoPedido.ADtoAsync(pedido, catalogo, cancelacion));
+            if (guardado) return await Resultado(resultado, pedido, cancelacion);
         }
 
-        return ResultadoCasoDeUso<PedidoDto>.Fallo(ErrorUniforme.Conflicto("El pedido cambió al mismo tiempo desde otra solicitud. Vuelve a intentarlo.", contexto.IdCorrelacion));
+        return ResultadoCasoDeUso<ResultadoMarcarPago>.Fallo(ErrorUniforme.Conflicto("El pedido cambió al mismo tiempo desde otra solicitud. Vuelve a intentarlo.", contexto.IdCorrelacion));
     }
+
+    private async Task<ResultadoCasoDeUso<ResultadoMarcarPago>> Resultado(ResultadoPago r, Pedido p, CancellationToken cancelacion) =>
+        ResultadoCasoDeUso<ResultadoMarcarPago>.Exito(new(r, await CalculoPedido.ADtoAsync(p, catalogo, cancelacion)));
 }
 
 public sealed class ManejadorRecalcularPedidoPendiente(
@@ -287,10 +322,7 @@ public sealed class ManejadorRecalcularPedidoPendiente(
         if (pedido.Estado != EstadoPedido.PendientePago)
             return ResultadoCasoDeUso<PedidoDto>.Fallo(ErrorUniforme.Conflicto("El pedido ya no está pendiente de pago: sus montos están congelados.", contexto.IdCorrelacion));
 
-        var slugs = (await catalogo.DetallarAsync([.. pedido.Lineas.Select(l => (l.DisenoId, l.VarianteId))], cancelacion)).ToDictionary(d => (d.DisenoId, d.VarianteId), d => d.DisenoSlug);
-        var lineas = pedido.Lineas.Select(l => new LineaResuelta(slugs[(l.DisenoId, l.VarianteId)], l.DisenoId, l.VarianteId, l.Cantidad)).ToList();
-        var (calculo, error) = await CalculoPedido.CalcularAsync(catalogo, precios, cotizador, contexto.IdCorrelacion, lineas,
-            pedido.Ciudad, pedido.CodigoPostal, pedido.EstadoDomicilio, pedido.MetodoEnvioId, cancelacion);
+        var (calculo, error) = await CotizarAsync(pedido, cancelacion);
         if (error is not null) return ResultadoCasoDeUso<PedidoDto>.Fallo(error);
 
         try
@@ -306,5 +338,14 @@ public sealed class ManejadorRecalcularPedidoPendiente(
         if (!await pedidos.GuardarAsync(pedido, null, cancelacion))
             return ResultadoCasoDeUso<PedidoDto>.Fallo(ErrorUniforme.Conflicto("El pedido cambió al mismo tiempo desde otra solicitud. Vuelve a intentarlo.", contexto.IdCorrelacion));
         return ResultadoCasoDeUso<PedidoDto>.Exito(await CalculoPedido.ADtoAsync(pedido, catalogo, cancelacion));
+    }
+
+    /// <summary>Precios y envío vigentes del pedido, sin tocarlo ni guardar: lo usa también el inicio del pago (HU-29).</summary>
+    internal async Task<(PedidoCotizado? Valor, ErrorUniforme? Error)> CotizarAsync(Pedido pedido, CancellationToken cancelacion)
+    {
+        var slugs = (await catalogo.DetallarAsync([.. pedido.Lineas.Select(l => (l.DisenoId, l.VarianteId))], cancelacion)).ToDictionary(d => (d.DisenoId, d.VarianteId), d => d.DisenoSlug);
+        var lineas = pedido.Lineas.Select(l => new LineaResuelta(slugs[(l.DisenoId, l.VarianteId)], l.DisenoId, l.VarianteId, l.Cantidad)).ToList();
+        return await CalculoPedido.CalcularAsync(catalogo, precios, cotizador, contexto.IdCorrelacion, lineas,
+            pedido.Ciudad, pedido.CodigoPostal, pedido.EstadoDomicilio, pedido.MetodoEnvioId, cancelacion);
     }
 }
