@@ -32,6 +32,10 @@ Decisiones fuera de la letra de la spec:
 - **Caché**: guarda las tarifas del proveedor (USD); el tipo de cambio se aplica en cada petición, y sin él se responde 503 aunque haya caché.
 - **Contrato**: igual que en 013, 016 y 024, los campos obligatorios del cuerpo se declaran `[tipo, 'null']` para que un campo faltante dé 400 con ProblemDetails y no un error de deserialización; el domicilio faltante se reporta campo por campo.
 - **Lista vacía sin mensaje**: el contrato devuelve un arreglo; «no hay métodos» es `[]` (sin campo de mensaje).
-- **Estado**: se valida pero no se envía a Printful ni forma parte de la huella de la caché.
+- **Estado**: opcional; no se envía a Printful ni forma parte de la huella de la caché, pero se conserva en el modelo para HU-30.
+- **Nombres**: el servidor traduce por id (`STANDARD` → «Envío estándar», `STANDARD_CARBON_OFFSET` → «Envío estándar con compensación de CO₂»); para otro id usa el nombre de Printful sin el paréntesis «(Estimated delivery: …)». Los días van solo en sus campos.
 
-No verificado con Printful real (T003, `[MANUAL]`): que el token de cuenta y `Printful__IdTienda` acepten `shipping-rates`; la forma exacta de los ids `shipping` y los textos de `shipping_method_name` (incluyen fechas estimadas); si MX necesita `state_code` o `address1` para tarifar; qué productos disparan cargos aduanales; el valor de `customs_fees_possible`.
+## Verificación con Printful real (T003)
+Hecha en producción contra Printful real: `X-PF-Store-Id` y el token aceptan `shipping-rates`; MX tarifa sin `state_code`; ids `STANDARD` y `STANDARD_CARBON_OFFSET`; 1 playera 258 y 259 MXN, 5 playeras 751 y 760 MXN; 6 a 8 días; caché 2.97 s → 0.29 s. Los nombres de Printful traen fechas estimadas, por eso se traducen (ver «Nombres»). Política: aviso aduanal siempre y ambos métodos mostrados.
+
+**No verificado**: el tipo de cambio exacto aplicado en esa corrida; las respuestas 4xx y 5xx reales de Printful (solo hay pruebas con dobles); el valor de `customs_fees_possible` para México.

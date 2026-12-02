@@ -26,14 +26,15 @@ public sealed class OpcionesEnvio
 }
 
 // --- DTO y solicitudes (contrato 026) ---
-public sealed record DomicilioEnvioSolicitud(string? Estado, string? Ciudad, string? CodigoPostal);
+/// <summary>El estado es opcional en la cotización (no se envía a Printful); se conserva para el domicilio del pedido (HU-30).</summary>
+public sealed record DomicilioEnvioSolicitud(string? Ciudad, string? CodigoPostal, string? Estado = null);
 
 public sealed record LineaCotizarSolicitud(string? DisenoSlug, Guid VarianteId, int Cantidad);
 
 public sealed class CotizarEnvioSolicitud
 {
     /// <summary>Nunca nulo en el esquema: si falta, se valida cada campo; un <c>null</c> explícito lo atrapa el validador.</summary>
-    public DomicilioEnvioSolicitud Domicilio { get; init; } = new(null, null, null);
+    public DomicilioEnvioSolicitud Domicilio { get; init; } = new(null, null);
     public IReadOnlyList<LineaCotizarSolicitud>? Lineas { get; init; }
 }
 
@@ -52,7 +53,7 @@ public sealed record CotizarEnvioComando(CotizarEnvioSolicitud Solicitud) : ICom
 public sealed partial class ValidadorCotizarEnvio(OpcionesCarrito opciones) : IValidadorSolicitud<CotizarEnvioComando>
 {
     [GeneratedRegex(@"^[0-9]{5}$", RegexOptions.None, matchTimeoutMilliseconds: 1000)]
-    private static partial Regex CincoDigitos();
+    internal static partial Regex CincoDigitos();
 
     public IReadOnlyList<ErrorCampo> Validar(CotizarEnvioComando c)
     {
@@ -61,7 +62,6 @@ public sealed partial class ValidadorCotizarEnvio(OpcionesCarrito opciones) : IV
         if (d is null) errores.Add(new ErrorCampo("domicilio", "El domicilio es obligatorio."));
         else
         {
-            if (string.IsNullOrWhiteSpace(d.Estado)) errores.Add(new ErrorCampo("domicilio.estado", "El estado es obligatorio."));
             if (string.IsNullOrWhiteSpace(d.Ciudad)) errores.Add(new ErrorCampo("domicilio.ciudad", "La ciudad es obligatoria."));
             if (d.CodigoPostal is null || !CincoDigitos().IsMatch(d.CodigoPostal))
                 errores.Add(new ErrorCampo("domicilio.codigoPostal", "El código postal debe tener cinco dígitos."));
@@ -89,6 +89,20 @@ public sealed partial class ValidadorCotizarEnvio(OpcionesCarrito opciones) : IV
 /// Cotiza el envío: valida las líneas con la misma resolución que el carrito (<see cref="MotivosLinea"/>), traduce a ids de Printful,
 /// consulta al proveedor (con caché corta) y convierte a MXN con el tipo de cambio y el colchón de HU-20. Nada se persiste.
 /// </summary>
+public static partial class NombresEnvio
+{
+    [GeneratedRegex(@"\s*\(Estimated delivery:[^)]*\)", RegexOptions.IgnoreCase, matchTimeoutMilliseconds: 1000)]
+    private static partial Regex Fecha();
+
+    /// <summary>Nombre por id conocido; si no, el de Printful sin el paréntesis de fechas (los días van en sus campos).</summary>
+    public static string Traducir(string id, string nombreProveedor) => id switch
+    {
+        "STANDARD" => "Envío estándar",
+        "STANDARD_CARBON_OFFSET" => "Envío estándar con compensación de CO₂",
+        _ => Fecha().Replace(nombreProveedor, "").Trim()
+    };
+}
+
 public sealed class ManejadorCotizarEnvio(
     IRepositorioCarritos repo, IProveedorImpresion proveedor, ICalculadoraPrecios precios, ICacheCotizacionesEnvio cache,
     OpcionesEnvio opciones, IContextoEjecucion contexto)
@@ -134,7 +148,7 @@ public sealed class ManejadorCotizarEnvio(
             if (!t.Moneda.Equals("USD", StringComparison.OrdinalIgnoreCase)) return Fallo(ErrorUniforme.ProveedorFallo(contexto.IdCorrelacion));
             var p = calculo.Calcular(t.Importe);
             var costo = (int)Math.Ceiling(t.Importe * p.TipoCambio * (1 + p.ColchonCambiario));
-            metodos.Add(new MetodoEnvioDto(t.Id, t.Nombre, t.DiasMinimos, t.DiasMaximos, costo, opciones.AvisoAduanal ? OpcionesEnvio.TextoAviso : null));
+            metodos.Add(new MetodoEnvioDto(t.Id, NombresEnvio.Traducir(t.Id, t.Nombre), t.DiasMinimos, t.DiasMaximos, costo, opciones.AvisoAduanal ? OpcionesEnvio.TextoAviso : null));
         }
 
         return ResultadoCasoDeUso<IReadOnlyList<MetodoEnvioDto>>.Exito([.. metodos.OrderBy(m => m.CostoMxn).ThenBy(m => m.DiasMaximos).ThenBy(m => m.Id, StringComparer.Ordinal)]);

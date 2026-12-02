@@ -370,6 +370,183 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                     b.ToTable("TareasMockup", "dbo");
                 });
 
+            modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.LineaPedido", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<byte>("Cantidad")
+                        .HasColumnType("tinyint");
+
+                    b.Property<Guid>("DisenoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("PedidoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("PrecioUnitarioMxn")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("VarianteId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("VarianteId");
+
+                    b.HasIndex("DisenoId", "VarianteId");
+
+                    b.HasIndex("PedidoId", "DisenoId", "VarianteId")
+                        .IsUnique();
+
+                    b.ToTable("LineasPedido", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_LineasPedido_Cantidad", "[Cantidad] BETWEEN 1 AND 10");
+                        });
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.MensajeSalida", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Carga")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTimeOffset>("CreadoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Error")
+                        .HasMaxLength(500)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<int>("Intentos")
+                        .HasColumnType("int");
+
+                    b.Property<DateTimeOffset?>("ProcesadoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("ProximoIntentoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProcesadoUtc", "CreadoUtc");
+
+                    b.ToTable("MensajesSalida", "dbo");
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.Pedido", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ActualizadoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Calle")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Ciudad")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("ClaveIdempotencia")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("CodigoPostal")
+                        .IsRequired()
+                        .HasColumnType("char(5)");
+
+                    b.Property<DateTimeOffset>("CreadoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("DestinatarioNombre")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("DiasEnvioMax")
+                        .HasColumnType("int");
+
+                    b.Property<int>("DiasEnvioMin")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("EnvioMxn")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Estado")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(16)");
+
+                    b.Property<string>("EstadoDomicilio")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("nvarchar(60)");
+
+                    b.Property<string>("HuellaCuerpo")
+                        .IsRequired()
+                        .HasColumnType("char(64)");
+
+                    b.Property<string>("MetodoEnvioId")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(60)");
+
+                    b.Property<string>("MetodoEnvioNombre")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTimeOffset?>("PagadoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<decimal>("SubtotalMxn")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Telefono")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<decimal>("TotalMxn")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "ClaveIdempotencia")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId", "CreadoUtc");
+
+                    b.ToTable("Pedidos", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_Pedidos_Total", "[TotalMxn] = [SubtotalMxn] + [EnvioMxn]");
+                        });
+                });
+
             modelBuilder.Entity("BlackHellHeim.Dominio.Precios.ParametrosPrecio", b =>
                 {
                     b.Property<Guid>("Id")
@@ -852,6 +1029,42 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.LineaPedido", b =>
+                {
+                    b.HasOne("BlackHellHeim.Dominio.Disenos.Diseno", null)
+                        .WithMany()
+                        .HasForeignKey("DisenoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlackHellHeim.Dominio.Pedidos.Pedido", null)
+                        .WithMany("Lineas")
+                        .HasForeignKey("PedidoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("BlackHellHeim.Dominio.Disenos.Variante", null)
+                        .WithMany()
+                        .HasForeignKey("VarianteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("DisenosVariantes", null)
+                        .WithMany()
+                        .HasForeignKey("DisenoId", "VarianteId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.Pedido", b =>
+                {
+                    b.HasOne("BlackHellHeim.Infraestructura.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("DisenosVariantes", b =>
                 {
                     b.HasOne("BlackHellHeim.Dominio.Disenos.Diseno", null)
@@ -926,6 +1139,11 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
             modelBuilder.Entity("BlackHellHeim.Dominio.Mockups.TareaMockup", b =>
                 {
                     b.Navigation("Imagenes");
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.Pedido", b =>
+                {
+                    b.Navigation("Lineas");
                 });
 #pragma warning restore 612, 618
         }

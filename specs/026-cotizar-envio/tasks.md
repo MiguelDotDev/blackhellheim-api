@@ -5,7 +5,7 @@ Etiquetas: [BE] [MANUAL]. Pruebas primero (constitución III). Formato: `- [ ] T
 ## Fase 1: Preparación
 - [x] T001 [BE] Prueba de contrato de `contratos/openapi.yaml` en `src/Pruebas/Api` (falla hasta tener el endpoint); al final quitar `x-pendiente`.
 - [x] T002 [BE] Contrastar con la documentación oficial de Printful v2 (ruta, campos, moneda) y anotar la fuente en `specs/026-cotizar-envio/research.md`; sin verificar con Printful real (T003).
-- [ ] T003 [MANUAL] Verificar con token real de Printful una cotización y decidir la política de aviso aduanal y de margen sobre el envío.
+- [x] T003 [MANUAL] Verificar con token real de Printful una cotización y decidir la política de aviso aduanal y de margen sobre el envío. Evidencia: producción contra Printful real; STANDARD 258 MXN y STANDARD_CARBON_OFFSET 259 MXN para 1 playera, 751 y 760 para 5; 6 a 8 días; caché 2.97 s → 0.29 s; `X-PF-Store-Id` aceptado. Política: aviso aduanal siempre y ambos métodos mostrados, sin margen. Lo no verificado está en `research.md`.
 
 ## Fase 2: Base común
 - [x] T004 [BE] Ampliar `IProveedorImpresion` (`src/Aplicacion/Impresion`) con `CotizarEnvioAsync(SolicitudCotizacion)` y los tipos `SolicitudCotizacion` y `TarifaProveedor` (id, nombre, importe, moneda, días mínimo y máximo); actualizar el adaptador `src/Infraestructura/Printful` y todos los dobles de prueba existentes.
