@@ -80,6 +80,21 @@ public class EnviosEndpointsPruebas(FabricaApiPruebas fabrica) : IClassFixture<F
     }
 
     [Fact]
+    public async Task SinEstadoNiCodigoPostalExistenteCotizaIgual()
+    {
+        var s = Preparar();
+        var (d, v) = Sembrar(s);
+
+        var r = await s.Cliente(true).PostAsJsonAsync("/envios/cotizar", new
+        {
+            domicilio = new { ciudad = "Mérida", codigoPostal = "00000" },
+            lineas = new[] { new { disenoSlug = d.Slug, varianteId = v.Id, cantidad = 1 } }
+        });
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+    }
+
+    [Fact]
     public async Task ConSesionDevuelveLosMetodosConElContratoYElCostoDelServidor()
     {
         var s = Preparar();

@@ -26,6 +26,7 @@ builder.Services.AgregarPrecios(builder.Configuration);
 builder.Services.AgregarMockups(builder.Configuration);
 builder.Services.AgregarCarritos(builder.Configuration);
 builder.Services.AgregarEnvios(builder.Configuration);
+builder.Services.AgregarPedidos();
 builder.Services.AddHostedService<SembradoAdministrador>();
 
 builder.Services.AddProblemDetails(opciones => opciones.CustomizeProblemDetails = OpcionesProblemDetails.Configurar);
@@ -37,6 +38,12 @@ builder.Services.AddOpenApi("v1", opciones =>
     opciones.CreateSchemaReferenceId = tipo =>
         tipo.Type == typeof(TiendaDto) ? "Tienda" : OpenApiOptions.CreateDefaultSchemaReferenceId(tipo);
     opciones.AddDocumentTransformer<TransformadorDocumentoBlackHellHeim>();
+    // La clave es obligatoria en el contrato, pero se lee como opcional para que su ausencia sea un 400 uniforme (ProblemDetails) y no un 400 vacío del enlazador.
+    opciones.AddOperationTransformer((operacion, _, _) =>
+    {
+        foreach (var parametro in operacion.Parameters ?? []) if (parametro is Microsoft.OpenApi.OpenApiParameter { Name: "Idempotency-Key" } p) p.Required = true;
+        return Task.CompletedTask;
+    });
 });
 
 var app = builder.Build();
@@ -63,6 +70,7 @@ app.MapearPreciosAdmin();
 app.MapearCatalogo();
 app.MapearCarrito();
 app.MapearEnvios();
+app.MapearPedidos();
 app.MapearWebhooks();
 app.MapearMockupsAdmin();
 app.MapearSaludBaseDatos();

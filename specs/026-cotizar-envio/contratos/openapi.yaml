@@ -25,7 +25,7 @@ paths:
                 items:
                   $ref: '#/components/schemas/MetodoEnvioDto'
         '400':
-          description: Domicilio incompleto, código postal inválido, sin líneas, cantidad fuera de rango, diseño inexistente o no publicado, variante inexistente o inactiva o variante que no pertenece al diseño
+          description: Domicilio incompleto, código postal que no tenga cinco dígitos, sin líneas, cantidad fuera de rango, diseño inexistente o no publicado, variante inexistente o inactiva o variante que no pertenece al diseño
           content:
             application/problem+json:
               schema:
@@ -69,17 +69,17 @@ components:
   schemas:
     DomicilioEnvioSolicitud:
       type: object
-      required: [estado, ciudad, codigoPostal]
+      required: [ciudad, codigoPostal]
       properties:
         estado:
           type: [string, 'null']
-          description: Obligatorio; si falta responde 400 (ProblemDetails).
+          description: Opcional; se conserva para el domicilio del pedido (HU-30) y no se envía a Printful.
         ciudad:
           type: [string, 'null']
           description: Obligatoria; si falta responde 400 (ProblemDetails).
         codigoPostal:
           type: [string, 'null']
-          description: Obligatorio, cinco dígitos; si falta o no lo son responde 400 (ProblemDetails).
+          description: Obligatorio, exactamente cinco dígitos; si falta o no lo son responde 400 (ProblemDetails). No se valida que exista; un código inexistente lo resuelve Printful (sin métodos o con error del proveedor).
     LineaCotizarSolicitud:
       type: object
       required: [disenoSlug, varianteId, cantidad]

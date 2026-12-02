@@ -19,7 +19,7 @@ public class EnviosCasosDeUsoPruebas
 
     private ManejadorCotizarEnvio Manejador() => new(_repo, _proveedor, _precios, _cache, _opciones, _contexto);
 
-    private static DomicilioEnvioSolicitud Domicilio(string cp = "06600") => new("Ciudad de México", "Ciudad de México", cp);
+    private static DomicilioEnvioSolicitud Domicilio(string cp = "06600") => new("Ciudad de México", cp, "Ciudad de México");
 
     private (RepositorioCarritosEnMemoria.DisenoFalso D, RepositorioCarritosEnMemoria.VarianteFalsa V) Par(string slug, string talla = "M")
     {
@@ -265,10 +265,34 @@ public class EnviosCasosDeUsoPruebas
     [Fact]
     public void ElDomicilioIncompletoReportaCadaCampoFaltante()
     {
-        var errores = Validar(new() { Domicilio = new(" ", null, "06600"), Lineas = Lineas(1) });
-        Assert.Equal(["domicilio.estado", "domicilio.ciudad"], errores.Select(e => e.Campo));
+        var errores = Validar(new() { Domicilio = new(null, null, " "), Lineas = Lineas(1) });
+        Assert.Equal(["domicilio.ciudad", "domicilio.codigoPostal"], errores.Select(e => e.Campo));
 
         Assert.Equal("domicilio", Assert.Single(Validar(new() { Domicilio = null!, Lineas = Lineas(1) })).Campo);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(" ")]
+    public void ElEstadoDelDomicilioEsOpcional(string? estado) =>
+        Assert.Empty(Validar(new() { Domicilio = new("Mérida", "97000", estado), Lineas = Lineas(1) }));
+
+    [Theory]
+    [InlineData("STANDARD", "Flat Rate (Estimated delivery: May 19–24)", "Envío estándar")]
+    [InlineData("STANDARD_CARBON_OFFSET", "Flat Rate - Carbon offset (Estimated delivery: May 19–24)", "Envío estándar con compensación de CO₂")]
+    [InlineData("EXPRESS", "Express (Estimated delivery: May 15–16) ", "Express")]
+    [InlineData("OTRO", "Sin fecha", "Sin fecha")]
+    public async Task ElNombreDelMetodoSeTraduceYNuncaLlevaTextoDeFecha(string id, string nombreProveedor, string esperado)
+    {
+        var (d, v) = Par("calavera");
+        _proveedor.Tarifas.Clear();
+        _proveedor.Tarifas.Add(new(id, nombreProveedor, 8.95m, "USD", 6, 8));
+
+        var r = await Manejador().Handle(Pedir(Domicilio(), L(d.Slug, v.Id, 1)), default);
+
+        var m = Assert.Single(r.Valor!);
+        Assert.Equal(esperado, m.Nombre);
+        Assert.DoesNotContain("Estimated", m.Nombre);
     }
 
     [Theory]
