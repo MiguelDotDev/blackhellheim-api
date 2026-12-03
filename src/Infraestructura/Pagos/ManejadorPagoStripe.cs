@@ -10,7 +10,8 @@ namespace BlackHellHeim.Infraestructura.Pagos;
 /// <summary>
 /// Consume los eventos de Checkout. Los fallos temporales salen como excepción (500, Stripe reintenta);
 /// los casos definitivos quedan como alerta o aviso y se aceptan.
-/// La forma del evento sale de la documentación; falta confirmarla con una cuenta de prueba (research.md, [MANUAL]).
+/// La forma del evento sale de la documentación. La prueba real con tarjeta (2026-12-03) se procesó bien; no se confirmó
+/// el tipo exacto del evento, ni OXXO, expiración, pago fallido o reentrega (research.md).
 /// </summary>
 public sealed class ManejadorPagoStripe(
     IRepositorioPagos pagos, ManejadorMarcarPedidoPagado marcar, TimeProvider reloj, ILogger<ManejadorPagoStripe> registro) : IManejadorEventoProveedor

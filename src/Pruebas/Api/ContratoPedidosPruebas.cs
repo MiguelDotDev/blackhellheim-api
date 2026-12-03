@@ -38,5 +38,17 @@ public class ContratoPedidosPruebas(FabricaApiPruebas fabrica) : IClassFixture<F
     }
 
     [Fact]
+    public async Task ElEstadoDelPedidoSePublicaComoEnumConLosEstadosDelDominio()
+    {
+        var publicado = JsonNode.Parse(await fabrica.CreateClient().GetStringAsync("/openapi/v1.json"))!;
+        var esquemas = publicado["components"]!["schemas"]!;
+
+        foreach (var nombre in new[] { "PedidoDto", "PedidoResumenDto" })
+            Assert.Equal(["PendientePago", "Pagado", "EnProduccion", "Enviado", "Entregado", "Cancelado", "Reembolsado"],
+                esquemas[nombre]!["properties"]!["estado"]!["enum"]?.AsArray().Select(v => v!.GetValue<string>()) ?? []);
+        Assert.Null(esquemas["DomicilioSolicitud"]!["properties"]!["estado"]!["enum"]); // ese «estado» es la entidad federativa
+    }
+
+    [Fact]
     public void ElContratoYaNoEstaMarcadoComoPendiente() => Assert.Null(LeerContrato()["x-pendiente"]);
 }

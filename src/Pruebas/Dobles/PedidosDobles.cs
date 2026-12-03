@@ -18,6 +18,13 @@ public sealed class RepositorioPedidosEnMemoria : IRepositorioPedidos
     public Task<Pedido?> ObtenerAsync(Guid usuarioId, Guid pedidoId, CancellationToken cancelacion) =>
         Task.FromResult(Pedidos.FirstOrDefault(p => p.Id == pedidoId && p.UsuarioId == usuarioId));
 
+    public Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarAsync(Guid usuarioId, int pagina, int tamano, CancellationToken cancelacion)
+    {
+        var propios = Pedidos.Where(p => p.UsuarioId == usuarioId).OrderByDescending(p => p.CreadoUtc).ThenByDescending(p => p.Id).ToList();
+        IReadOnlyList<Pedido> lista = [.. propios.Skip((int)Math.Min((long)(pagina - 1) * tamano, propios.Count)).Take(tamano)];
+        return Task.FromResult((lista, propios.Count));
+    }
+
     public Task<Pedido?> ObtenerPorIdAsync(Guid pedidoId, CancellationToken cancelacion) => Task.FromResult(Pedidos.FirstOrDefault(p => p.Id == pedidoId));
 
     public Task<Pedido?> ObtenerPorClaveAsync(Guid usuarioId, string clave, CancellationToken cancelacion) =>

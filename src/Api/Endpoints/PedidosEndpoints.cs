@@ -6,7 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BlackHellHeim.Api.Endpoints;
 
-/// <summary>Pedidos (<c>specs/028-pedidos/contratos/openapi.yaml</c>): exigen sesión; los montos los calcula siempre el servidor y cada usuaria solo ve los suyos.</summary>
+/// <summary>Pedidos (<c>specs/028-pedidos</c> y <c>specs/034-historial-pedidos</c>): exigen sesión; los montos los calcula siempre el servidor y cada usuaria solo ve los suyos.</summary>
 public static class PedidosEndpoints
 {
     public static IEndpointRouteBuilder MapearPedidos(this IEndpointRouteBuilder rutas)
@@ -21,6 +21,14 @@ public static class PedidosEndpoints
             })
             .WithName("crearPedido").Produces<PedidoDto>(StatusCodes.Status201Created).Produces<PedidoDto>();
         foreach (var estado in new[] { 400, 401, 409, 502, 503, 504, 500 }) crear.ProducesProblem(estado);
+
+        var listar = grupo.MapGet("", async (int? pagina, int? tamano, ISender e, HttpContext h, CancellationToken c) =>
+            {
+                var r = await e.Send(new ListarPedidosQuery(Usuario(h), pagina, tamano), c);
+                return r.EsExito ? Results.Json(r.Valor, statusCode: StatusCodes.Status200OK) : TraductorProblemas.Traducir(r.Error!, h.Request.Path.Value ?? "/");
+            })
+            .WithName("listarPedidos").Produces<PaginaPedidosDto>();
+        foreach (var estado in new[] { 400, 401, 500 }) listar.ProducesProblem(estado);
 
         var obtener = grupo.MapGet("/{id:guid}", async (Guid id, ISender e, HttpContext h, CancellationToken c) =>
             {
