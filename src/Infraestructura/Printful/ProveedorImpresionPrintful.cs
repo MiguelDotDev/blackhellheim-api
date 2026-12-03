@@ -146,6 +146,50 @@ public sealed partial class ProveedorImpresionPrintful(
         return tarifas;
     }
 
+    // Pedidos (HU-30): rutas y campos según el OpenAPI v2 de Printful (leído el 2026-12-02; research.md de la 030). NO verificados con token real.
+    public async Task<PedidoProveedor?> ObtenerPedidoPorExternalIdAsync(string externalId, CancellationToken cancelacion)
+    {
+        var raiz = await ObtenerAsync($"/v2/orders/@{Uri.EscapeDataString(externalId)}", cancelacion, deTienda: true, silenciar404: true);
+        return raiz is null ? null : LeerPedido(raiz.Value);
+    }
+
+    public async Task<PedidoProveedor> CrearPedidoBorradorAsync(SolicitudPedidoProveedor solicitud, CancellationToken cancelacion)
+    {
+        var d = solicitud.Destinatario;
+        var cuerpo = new
+        {
+            external_id = solicitud.ExternalId,
+            shipping = solicitud.MetodoEnvio,
+            recipient = new { name = d.Nombre, address1 = d.Direccion, city = d.Ciudad, state_name = d.NombreEstado, country_code = d.Pais, zip = d.CodigoPostal, phone = d.Telefono },
+            order_items = solicitud.Lineas.Select(l => new
+            {
+                source = "catalog",
+                catalog_variant_id = l.VarianteIdProveedor,
+                quantity = l.Cantidad,
+                placements = new[] { new { placement = l.Posicion, technique = l.Tecnica, layers = new[] { new { type = "file", url = l.ArteUrl } } } }
+            })
+        };
+        // La API v2 no admite crear confirmado: nace en draft y no se cobra hasta confirmar.
+        var raiz = await ObtenerAsync("/v2/orders", cancelacion, HttpMethod.Post, System.Net.Http.Json.JsonContent.Create(cuerpo), deTienda: true, noRepetible: true,
+            alRechazar: texto => new PedidoRechazadoException("Printful rechazó el pedido: " + TextoRegistro.Limpiar(QuitarConsultas(texto), 250)));
+        return raiz is null ? throw Fallo() : LeerPedido(raiz.Value);
+    }
+
+    public async Task ConfirmarPedidoAsync(string externalId, CancellationToken cancelacion)
+    {
+        // Cualquier rechazo es temporal: Printful no confirma mientras calcula costos.
+        if (await ObtenerAsync($"/v2/orders/@{Uri.EscapeDataString(externalId)}/confirmation", cancelacion, HttpMethod.Post, deTienda: true) is null)
+            throw Fallo();
+    }
+
+    private PedidoProveedor LeerPedido(JsonElement raiz)
+    {
+        var p = Contenido(raiz);
+        return p.ValueKind == JsonValueKind.Object && p.TryGetProperty("id", out var id) && id.ValueKind == JsonValueKind.Number
+            && Texto(p, "status") is { Length: > 0 } estado
+            ? new PedidoProveedor(id.GetRawText(), estado.ToLowerInvariant()) : throw Fallo();
+    }
+
     public async Task<byte[]?> DescargarImagenAsync(Uri url, long maxBytes, CancellationToken cancelacion)
     {
         if (url.Scheme != Uri.UriSchemeHttps || !_mockups.HostsDescargaPermitidos.Contains(url.Host, StringComparer.OrdinalIgnoreCase))
@@ -293,7 +337,7 @@ public sealed partial class ProveedorImpresionPrintful(
 
     /// <summary>GET autenticado. Null en 404; el resto de fallos se traducen a errores uniformes sin exponer el token.</summary>
     private async Task<JsonElement?> ObtenerAsync(string ruta, CancellationToken cancelacion, HttpMethod? metodo = null, HttpContent? cuerpo = null, bool deTienda = false,
-        Func<string, bool>? sinResultado = null)
+        Func<string, bool>? sinResultado = null, Func<string, Exception>? alRechazar = null, bool silenciar404 = false, bool noRepetible = false)
     {
         if (string.IsNullOrWhiteSpace(_opciones.Token))
         {
@@ -302,6 +346,7 @@ public sealed partial class ProveedorImpresionPrintful(
 
         using var solicitud = new HttpRequestMessage(metodo ?? HttpMethod.Get, new Uri(new Uri(_opciones.UrlBase), ruta)) { Content = cuerpo };
         solicitud.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _opciones.Token);
+        if (noRepetible) solicitud.Options.Set(ManejadorReintentos.NoRepetible, true);
         if (deTienda && !string.IsNullOrWhiteSpace(_opciones.IdTienda)) solicitud.Headers.Add("X-PF-Store-Id", _opciones.IdTienda);
         HttpResponseMessage respuesta;
         try
@@ -319,7 +364,7 @@ public sealed partial class ProveedorImpresionPrintful(
 
         using (respuesta)
         {
-            if (deTienda && (int)respuesta.StatusCode >= 400) await RegistrarRechazoAsync(respuesta, cancelacion);
+            if (deTienda && (int)respuesta.StatusCode >= 400 && !(silenciar404 && respuesta.StatusCode == HttpStatusCode.NotFound)) await RegistrarRechazoAsync(respuesta, cancelacion);
             // Un 400 que dice «sin resultados» no es un fallo: se devuelve un documento vacío (a diferencia del 404, que es null).
             if (sinResultado is not null && respuesta.StatusCode == HttpStatusCode.BadRequest
                 && sinResultado(await respuesta.Content.ReadAsStringAsync(cancelacion)))
@@ -327,6 +372,9 @@ public sealed partial class ProveedorImpresionPrintful(
                 using var vacio = JsonDocument.Parse("{}");
                 return vacio.RootElement.Clone();
             }
+
+            if (alRechazar is not null && respuesta.StatusCode == HttpStatusCode.BadRequest)
+                throw alRechazar(await respuesta.Content.ReadAsStringAsync(cancelacion));
 
             if (respuesta.StatusCode == HttpStatusCode.NotFound) return null;
             if (respuesta.StatusCode == HttpStatusCode.TooManyRequests)

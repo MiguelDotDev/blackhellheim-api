@@ -28,6 +28,7 @@ builder.Services.AgregarCarritos(builder.Configuration);
 builder.Services.AgregarEnvios(builder.Configuration);
 builder.Services.AgregarPedidos();
 builder.Services.AgregarPagos(builder.Configuration);
+builder.Services.AgregarSalida(builder.Configuration);
 builder.Services.AddHostedService<SembradoAdministrador>();
 
 builder.Services.AddProblemDetails(opciones => opciones.CustomizeProblemDetails = OpcionesProblemDetails.Configurar);
