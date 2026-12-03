@@ -5,7 +5,7 @@ Etiquetas: [BE] [DB] [CI] [MANUAL]. Pruebas primero (constitución III). Formato
 ## Fase 1: Preparación
 - [x] T001 [BE] Prueba de contrato de `contratos/openapi.yaml` en `src/Pruebas/Api` (falla hasta tener los endpoints); al final quitar `x-pendiente`.
 - [x] T002 [BE] Antes de codificar, releer `research.md`: lo marcado como no verificado se aísla en el adaptador o se prueba en T003.
-- [ ] T003 [MANUAL] Crear la cuenta de Stripe, obtener claves de prueba, activar tarjeta y OXXO (SPEI no) y registrar el webhook en `https://bhh-api.nicedune-918af756.westus3.azurecontainerapps.io/webhooks/stripe` con los cuatro eventos `checkout.session.*`. Cargar en Azure los secretos `stripe-clave` y `stripe-webhook` enlazados como `Stripe__ClaveSecreta` y `Stripe__SecretoWebhook` (`secretref`); en local, `BHH_STRIPE_CLAVE` y `BHH_STRIPE_SECRETO_WEBHOOK` (runbook, paso 3). Nada en GitHub ni en el repositorio. **[MANUAL] pendiente**: confirmar con esos eventos reales los puntos sin verificar de `research.md` (las pruebas usan la forma documentada, no capturada).
+- [ ] T003 [MANUAL] Crear la cuenta de Stripe, obtener claves de prueba, activar tarjeta y OXXO (SPEI no) y registrar el webhook en `https://bhh-api.nicedune-918af756.westus3.azurecontainerapps.io/webhooks/stripe` con los cuatro eventos `checkout.session.*`. Cargar en Azure los secretos `stripe-clave` y `stripe-webhook` enlazados como `Stripe__ClaveSecreta` y `Stripe__SecretoWebhook` (`secretref`); en local, `BHH_STRIPE_CLAVE` y `BHH_STRIPE_SECRETO_WEBHOOK` (runbook, paso 3). Nada en GitHub ni en el repositorio. **[MANUAL] pendiente**: confirmar con esos eventos reales los puntos sin verificar de `research.md` (las pruebas usan la forma documentada, no capturada). El flujo con tarjeta se probó en producción (T024); sigue pendiente lo que allí figura como no confirmado en research.md.
 
 ## Fase 2: Base común
 - [x] T004 [P] [DB] Pruebas: transiciones de `IntentoPago`; migración aplicada (cuenta de migraciones), `SesionStripeId` único y un solo intento vigente por pedido (SQL Server real).
@@ -43,7 +43,12 @@ Criterio independiente: cada evento deja el intento y el pedido en el estado esp
 ## Fase 8: hallazgo de la prueba real (2026-12-03)
 - [x] T022 [BE] Stripe rechaza `payment_method_types` (400): pruebas del cuerpo enviado y `PasarelaPagoStripe` con `allowed_payment_method_types[]`.
 - [x] T023 [BE] El 400 no se podía diagnosticar: registrar tipo, código, parámetro y mensaje recortado del error de Stripe, sin claves ni petición.
-- [ ] T024 [MANUAL] Repetir en producción el inicio del pago y confirmar los métodos que ofrece la sesión.
+- [x] T024 [MANUAL] Repetir en producción el inicio del pago. **Evidencia (2026-12-03, modo de pruebas, tarjeta, revisión `bhh-api--r15-fad3a64`)**, pedido `bf825c8c-24bb-43f4-95f9-6f8d369029e7`: sesión `cs_test_…` creada (200) y reutilizada en el segundo intento; pedido `Pagado` (699 MXN); un webhook procesado, sin alertas, avisos ni errores en los logs; un evento guardado, un mensaje en el outbox y un solo `POST /v2/orders` a Printful; borrador registrado como `Creado`, sin llamada de confirmación. **No confirmado**: los métodos que ofreció la página (queda en T025).
+
+## Fase 9: pendientes y mejoras tras la prueba real (sin implementar)
+- [ ] T025 [MANUAL] Confirmar qué métodos ofrece la página de Checkout (en particular, si aparece OXXO).
+- [ ] T026 [BE] Registrar en el webhook de Stripe el tipo de evento, el id `evt_…` y el estado HTTP devuelto, sin cuerpo ni secretos.
+- [ ] T027 [BE] Fijar la cabecera `Stripe-Version` en `PasarelaPagoStripe` (al menos `2026-09-30.endive`) para que un cambio de versión de la cuenta no altere la petición; revisar aparte la versión del endpoint del webhook.
 
 ## Dependencias y paralelismo
 HU-28 implementada. Fase 2 bloquea el resto; US2 es independiente de US1; US3 necesita ambas. MVP = fases 1–5.
