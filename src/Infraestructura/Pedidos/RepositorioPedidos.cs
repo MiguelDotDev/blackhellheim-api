@@ -11,6 +11,17 @@ public sealed class RepositorioPedidos(ContextoBlackHellHeim contexto) : IReposi
     public Task<Pedido?> ObtenerAsync(Guid usuarioId, Guid pedidoId, CancellationToken cancelacion) =>
         contexto.Pedidos.Include(p => p.Lineas).FirstOrDefaultAsync(p => p.Id == pedidoId && p.UsuarioId == usuarioId, cancelacion);
 
+    public async Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarAsync(Guid usuarioId, int pagina, int tamano, CancellationToken cancelacion)
+    {
+        var propios = contexto.Pedidos.AsNoTracking().Where(p => p.UsuarioId == usuarioId);
+        var total = await propios.CountAsync(cancelacion);
+        var salto = (long)(pagina - 1) * tamano; // en long: una página enorme no debe desbordar a un salto negativo
+        if (salto >= total) return ([], total);
+        var lista = await propios.OrderByDescending(p => p.CreadoUtc).ThenByDescending(p => p.Id)
+            .Skip((int)salto).Take(tamano).Include(p => p.Lineas).ToListAsync(cancelacion);
+        return (lista, total);
+    }
+
     public Task<Pedido?> ObtenerPorIdAsync(Guid pedidoId, CancellationToken cancelacion) =>
         contexto.Pedidos.Include(p => p.Lineas).FirstOrDefaultAsync(p => p.Id == pedidoId, cancelacion);
 

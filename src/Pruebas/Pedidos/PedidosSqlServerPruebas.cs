@@ -256,6 +256,38 @@ public class PedidosSqlServerPruebas(ContenedorSqlServer sql)
         Assert.Contains(duplicada.Number, new[] { 2601, 2627 });
     }
 
+    [Fact]
+    public async Task ElHistorialContraSqlServerAislaOrdenaPaginaYElDetalleTraeElCatalogo()
+    {
+        var e = await PrepararAsync();
+        var (f, cliente, ambito) = Sitio(e);
+        await using var _ = f;
+        var ana = cliente(e.Ana);
+        var ids = new List<Guid>();
+        for (var i = 0; i < 3; i++) ids.Add((await Json(await Post(ana, Cuerpo(e), $"k{i}"))).GetProperty("id").GetGuid());
+        await Post(cliente(e.Beto), Cuerpo(e), "k-beto");
+        // El primero creado pasa a ser el más reciente: el orden sale de CreadoUtc, no de la inserción.
+        await Ejecutar(e.Cadena, "UPDATE dbo.Pedidos SET CreadoUtc = DATEADD(day, 1, CreadoUtc) WHERE Id = @id", new SqlParameter("@id", ids[0]));
+        var centavos = await sql.ConsultarEscalarAsync<long>(e.Cadena, $"SELECT CAST(TotalMxn * 100 AS bigint) FROM dbo.Pedidos WHERE Id = '{ids[0]}'");
+        using (var a = ambito()) await a.ServiceProvider.GetRequiredService<ISender>().Send(new MarcarPedidoPagadoComando(ids[0], centavos));
+
+        var primera = await Json(await ana.GetAsync("/pedidos?tamano=2"));
+        var segunda = await Json(await ana.GetAsync("/pedidos?tamano=2&pagina=2"));
+        var fuera = await Json(await ana.GetAsync($"/pedidos?tamano=50&pagina={int.MaxValue}"));
+        var detalle = await Json(await ana.GetAsync($"/pedidos/{ids[0]}"));
+
+        static IEnumerable<Guid> Ids(JsonElement j) => j.GetProperty("elementos").EnumerateArray().Select(x => x.GetProperty("id").GetGuid());
+        Assert.Equal([ids[0], ids[2]], Ids(primera));
+        Assert.Equal([ids[1]], Ids(segunda));
+        Assert.Empty(Ids(fuera));
+        Assert.Equal(3, primera.GetProperty("total").GetInt32());
+        var resumen = primera.GetProperty("elementos")[0];
+        Assert.Equal((2, 3, "Pagado"), (resumen.GetProperty("lineas").GetInt32(), resumen.GetProperty("piezas").GetInt32(), resumen.GetProperty("estado").GetString()));
+        Assert.Equal(["Calavera", "Lobo"], detalle.GetProperty("lineas").EnumerateArray().Select(l => l.GetProperty("disenoNombre").GetString()!).Order());
+        Assert.Equal("M", detalle.GetProperty("lineas")[0].GetProperty("talla").GetString());
+        Assert.NotEqual(JsonValueKind.Null, detalle.GetProperty("pagadoUtc").ValueKind);
+    }
+
     private static async Task Ejecutar(string cadena, string texto, params SqlParameter[] ps)
     {
         await using var conexion = new SqlConnection(cadena);
