@@ -33,8 +33,13 @@ Stripe respondió 400 a la primera sesión real: «The payment_method_types para
 - El código no fija `Stripe-Version`: rige la versión por omisión de la cuenta. Con una versión anterior a `2026-09-30.endive` el parámetro nuevo podría no existir.
 - Sin verificar: qué responde Stripe si ningún método de la lista es elegible, y si se queja de las opciones de OXXO cuando OXXO queda filtrado.
 
+## Confirmado en la prueba real con tarjeta (2026-12-03, modo de pruebas)
+El flujo funcionó de punta a punta: sesión creada y reutilizada, pago, webhook aceptado por la verificación de firma y procesado sin alertas, pedido `Pagado`, un mensaje en el outbox y borrador en Printful sin confirmar (evidencia en T024 de [tasks.md](tasks.md)). El evento real fue compatible con `ManejadorPagoStripe`.
+
+**No confirmado**: el tipo exacto del evento y sus campos tal como llegaron (no se leyeron; se infiere `checkout.session.completed` con `payment_status=paid`), el HTTP devuelto a Stripe (se infiere 200), los métodos ofrecidos en la página, OXXO, la expiración, el pago fallido y la reentrega del mismo evento.
+
 ## Sin verificar (probar con cuenta de prueba, T003)
 - Que el `completed` de OXXO traiga exactamente `payment_status=unpaid` y `status=complete` (se infiere de las definiciones; la página de OXXO no lo dice).
-- Campos tal como llegan en el evento: `amount_total`, `currency` (minúsculas), `client_reference_id`, `payment_intent` (aparecen en el objeto de ejemplo, no en un evento real).
+- Campos tal como llegan en el evento: `amount_total`, `currency` (minúsculas), `client_reference_id`, `payment_intent`. El pago con tarjeta se procesó bien, pero el cuerpo del evento no se inspeccionó.
 - Longitud máxima de la URL de Checkout.
 - Qué pasa si se paga un vale OXXO ya vencido (no encontrado).
