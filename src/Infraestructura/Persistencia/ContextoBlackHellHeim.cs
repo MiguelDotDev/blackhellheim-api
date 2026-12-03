@@ -38,6 +38,7 @@ public class ContextoBlackHellHeim(DbContextOptions<ContextoBlackHellHeim> opcio
     public DbSet<LineaPedido> LineasPedido => Set<LineaPedido>();
     public DbSet<MensajeSalida> MensajesSalida => Set<MensajeSalida>();
     public DbSet<IntentoPago> IntentosPago => Set<IntentoPago>();
+    public DbSet<BorradorPedido> BorradoresPedido => Set<BorradorPedido>();
 
     protected override void OnModelCreating(ModelBuilder constructor)
     {

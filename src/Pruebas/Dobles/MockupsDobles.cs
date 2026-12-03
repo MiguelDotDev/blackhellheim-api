@@ -90,6 +90,10 @@ public sealed class RepositorioMockupsEnMemoria : IRepositorioMockups
 /// <summary>Printful falso: nunca hay red. Las tareas creadas arrancan Pendientes hasta que la prueba las resuelve.</summary>
 public sealed class ProveedorMockupsFalso : IProveedorImpresion
 {
+    public Task<PedidoProveedor?> ObtenerPedidoPorExternalIdAsync(string externalId, CancellationToken cancelacion) => throw new NotImplementedException();
+    public Task<PedidoProveedor> CrearPedidoBorradorAsync(SolicitudPedidoProveedor solicitud, CancellationToken cancelacion) => throw new NotImplementedException();
+    public Task ConfirmarPedidoAsync(string externalId, CancellationToken cancelacion) => throw new NotImplementedException();
+
     private int _creadas;
     private int _consultas;
 

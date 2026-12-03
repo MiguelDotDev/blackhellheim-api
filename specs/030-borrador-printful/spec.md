@@ -23,6 +23,12 @@ Procesar dos veces el mismo mensaje no crea dos borradores: se usa el `external_
 ### Casos límite
 Diseño de la línea sin arte o variante inactiva al momento de despachar (el mensaje falla de forma definitiva y se anota, sin reintentar); domicilio rechazado por Printful (falla definitiva con el motivo); Printful saturado (429, usa el reintento de HU-15); pedido cancelado o reembolsado antes de procesar (se descarta el mensaje).
 
+### Destinatario de México y operación (decidido al implementar)
+- Se envían nombre, calle, ciudad, nombre del estado, `MX`, código postal y teléfono; sin `state_code` ni correo (research.md). Si falta alguno, o Printful rechaza el domicilio con 400, falla definitiva con motivo.
+- El despachador es un `BackgroundService` en la API; se apaga con `Salida__Activa=false`. Sin `Printful__Token` no reclama mensajes (no gasta intentos).
+- La alerta consultable es `BorradoresPedido` (`Estado = 'Fallido'`, `Motivo`) más un registro de error.
+- Con la bandera apagada el mensaje queda procesado; encenderla después **no** confirma los borradores anteriores.
+
 ## Requisitos funcionales
 - **RF-001** Despachador en segundo plano que consume mensajes `pedido.pagado` de la tabla outbox con reclamo condicional (seguro con varias instancias).
 - **RF-002** Ampliación del puerto `IProveedorImpresion` con crear, consultar y confirmar pedido por `external_id`.
