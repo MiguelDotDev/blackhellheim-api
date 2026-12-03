@@ -97,6 +97,17 @@ public class CatalogoPruebas
         Assert.Equal(["Beta"], (await Listar(Q(pagina: 2, tamano: 2))).Elementos.Select(e => e.Nombre));
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(50)]
+    public async Task UnaPaginaEnormeDaListaVaciaEnVezDeVolverALaPrimera(int? tamano)
+    {
+        var p = await Listar(Q(pagina: int.MaxValue, tamano: tamano)); // (pagina - 1) * tamano no cabe en int
+
+        Assert.Empty(p.Elementos);
+        Assert.Equal(3, p.Total);
+    }
+
     [Fact]
     public async Task SinTipoCambioElPrecioEsNullYNoSeInventa()
     {

@@ -3,7 +3,9 @@ using BlackHellHeim.Api.Configuracion;
 using BlackHellHeim.Api.Endpoints;
 using BlackHellHeim.Api.Errores;
 using BlackHellHeim.Api.OpenApi;
+using BlackHellHeim.Aplicacion.Pedidos;
 using BlackHellHeim.Aplicacion.Tiendas.ConsultarTienda;
+using BlackHellHeim.Dominio.Pedidos;
 using BlackHellHeim.Infraestructura.Identidad;
 using BlackHellHeim.Infraestructura.Persistencia;
 using Microsoft.AspNetCore.OpenApi;
@@ -40,6 +42,13 @@ builder.Services.AddOpenApi("v1", opciones =>
     opciones.CreateSchemaReferenceId = tipo =>
         tipo.Type == typeof(TiendaDto) ? "Tienda" : OpenApiOptions.CreateDefaultSchemaReferenceId(tipo);
     opciones.AddDocumentTransformer<TransformadorDocumentoBlackHellHeim>();
+    // El estado del pedido viaja como texto; se declara su enum para que el cliente generado lo tipe.
+    opciones.AddSchemaTransformer((esquema, contexto, _) =>
+    {
+        if (contexto.JsonPropertyInfo is { Name: "estado" } p && (p.DeclaringType == typeof(PedidoDto) || p.DeclaringType == typeof(PedidoResumenDto)))
+            esquema.Enum = [.. Enum.GetNames<EstadoPedido>().Select(n => (System.Text.Json.Nodes.JsonNode)n)];
+        return Task.CompletedTask;
+    });
     // La clave es obligatoria en el contrato, pero se lee como opcional para que su ausencia sea un 400 uniforme (ProblemDetails) y no un 400 vacío del enlazador.
     opciones.AddOperationTransformer((operacion, _, _) =>
     {
