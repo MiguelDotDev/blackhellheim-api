@@ -446,6 +446,48 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                     b.ToTable("IntentosPago", "dbo");
                 });
 
+            modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.BorradorPedido", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ActualizadoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("CreadoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Estado")
+                        .IsRequired()
+                        .HasMaxLength(12)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(12)");
+
+                    b.Property<string>("Motivo")
+                        .HasMaxLength(300)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(300)");
+
+                    b.Property<Guid>("PedidoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("PrintfulOrderId")
+                        .HasMaxLength(60)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(60)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PedidoId")
+                        .IsUnique();
+
+                    b.HasIndex("PrintfulOrderId")
+                        .IsUnique()
+                        .HasFilter("[PrintfulOrderId] IS NOT NULL");
+
+                    b.ToTable("BorradoresPedido", "dbo");
+                });
+
             modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.LineaPedido", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1107,6 +1149,15 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                 });
 
             modelBuilder.Entity("BlackHellHeim.Dominio.Pagos.IntentoPago", b =>
+                {
+                    b.HasOne("BlackHellHeim.Dominio.Pedidos.Pedido", null)
+                        .WithMany()
+                        .HasForeignKey("PedidoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.BorradorPedido", b =>
                 {
                     b.HasOne("BlackHellHeim.Dominio.Pedidos.Pedido", null)
                         .WithMany()

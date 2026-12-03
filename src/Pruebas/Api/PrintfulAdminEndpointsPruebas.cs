@@ -16,6 +16,10 @@ public class PrintfulAdminEndpointsPruebas : IClassFixture<FabricaApiPruebas>
 {
     private sealed class ProveedorDoble : IProveedorImpresion
     {
+    public Task<PedidoProveedor?> ObtenerPedidoPorExternalIdAsync(string externalId, CancellationToken cancelacion) => throw new NotImplementedException();
+    public Task<PedidoProveedor> CrearPedidoBorradorAsync(SolicitudPedidoProveedor solicitud, CancellationToken cancelacion) => throw new NotImplementedException();
+    public Task ConfirmarPedidoAsync(string externalId, CancellationToken cancelacion) => throw new NotImplementedException();
+
         public Func<ExcepcionCasoDeUso?> Fallo { get; set; } = () => null;
         public Task<IReadOnlyList<ProductoPrintfulDto>> ListarProductosAsync(string c, int p, int t, CancellationToken x) =>
             Fallar<IReadOnlyList<ProductoPrintfulDto>>() ?? Task.FromResult<IReadOnlyList<ProductoPrintfulDto>>([new(71, "Playera", "T-SHIRT", ["dtg"])]);
