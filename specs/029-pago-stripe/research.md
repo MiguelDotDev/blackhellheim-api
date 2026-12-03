@@ -5,7 +5,7 @@ Verificada contra la documentación oficial de Stripe el 2026-12-02, sin llamada
 | Tema | Decisión | Motivo / alternativas |
 |---|---|---|
 | Cliente de Stripe | HTTP directo (`POST /v1/checkout/sessions`, formulario, `Authorization: Bearer <clave>`), sin SDK | Sin dependencia nueva (principio IV); `Stripe.net` (MIT) como alternativa. |
-| Sesión | `mode=payment`, una línea en `mxn` con el total (`unit_amount` en centavos), `payment_method_types[]` de `Stripe__MetodosPago`, `client_reference_id` = id del pedido, `metadata[pedido_id]`, `expires_at`, `payment_method_options[oxxo][expires_after_days]`, `success_url`/`cancel_url` | Una línea evita discrepancias de redondeo. |
+| Sesión | `mode=payment`, una línea en `mxn` con el total (`unit_amount` en centavos), `allowed_payment_method_types[]` de `Stripe__MetodosPago`, `client_reference_id` = id del pedido, `metadata[pedido_id]`, `expires_at`, `payment_method_options[oxxo][expires_after_days]`, `success_url`/`cancel_url` | Una línea evita discrepancias de redondeo. |
 | Expiración | `Stripe__HorasExpiracion` = 23 (1–23) | Stripe admite de 30 min a 24 h desde la creación; 24 exactas quedan en el límite y un desfase de reloj podría rechazar la sesión. |
 | OXXO | `Stripe__DiasVigenciaOxxo` = 3 (1–7; Stripe usa 5 si se omite); se omite OXXO si el total sale de 10–10 000 MXN | Límites documentados. |
 | SPEI | Fuera | En Checkout, las transferencias en México (`customer_balance`) requieren indicar un cliente de Stripe y manejan fondos parciales o sobrantes. |
@@ -24,6 +24,14 @@ Verificada contra la documentación oficial de Stripe el 2026-12-02, sin llamada
 | Significado de `checkout.session.completed`, `async_payment_succeeded`, `async_payment_failed`, `expired` | https://docs.stripe.com/api/events/types |
 | Entregas duplicadas y sin orden garantizado; solo 2xx cuenta como éxito; reintentos hasta 3 días | https://docs.stripe.com/webhooks |
 | Transferencias en Checkout (México) requieren cliente | https://docs.stripe.com/payments/bank-transfers y https://docs.stripe.com/payments/mx-bank-transfers |
+
+## Corrección tras la prueba real (2026-12-03)
+Stripe respondió 400 a la primera sesión real: «The payment_method_types parameter is no longer supported when creating a Checkout Session…» (`param: payment_method_types`, registro de Stripe). Lo retiró la versión `2026-09-30.endive` ([cambio](https://docs.stripe.com/changelog/endive/2026-09-30/remove-payment-method-types-checkout-sessions)).
+
+- Sustituto: `allowed_payment_method_types` (lista). **Filtra** los métodos elegibles calculados por Stripe: solo se ofrecen los elegibles que además estén en la lista; los incompatibles se omiten sin error ([referencia](https://docs.stripe.com/api/checkout/sessions/create)). Activar el método en el panel sigue siendo necesario (inferido, no citado).
+- `payment_method_options[oxxo][expires_after_days]` y los demás parámetros enviados siguen en la referencia, sin marca de obsoletos.
+- El código no fija `Stripe-Version`: rige la versión por omisión de la cuenta. Con una versión anterior a `2026-09-30.endive` el parámetro nuevo podría no existir.
+- Sin verificar: qué responde Stripe si ningún método de la lista es elegible, y si se queja de las opciones de OXXO cuando OXXO queda filtrado.
 
 ## Sin verificar (probar con cuenta de prueba, T003)
 - Que el `completed` de OXXO traiga exactamente `payment_status=unpaid` y `status=complete` (se infiere de las definiciones; la página de OXXO no lo dice).
