@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 
 namespace BlackHellHeim.Infraestructura.Pagos;
 
-public sealed class PasarelaPagoStripe(
+public sealed partial class PasarelaPagoStripe(
     HttpClient http, IOptions<OpcionesStripe> opciones, TimeProvider reloj, IContextoEjecucion contexto, ILogger<PasarelaPagoStripe> registro) : IPasarelaPago
 {
     private const string Url = "https://api.stripe.com/v1/checkout/sessions";
@@ -82,8 +82,23 @@ public sealed class PasarelaPagoStripe(
     }
 
     // Stripe puede repetir una clave (parcialmente oculta) en el mensaje: se quita antes de recortar.
-    private static string Seguro(string? texto, int maximo) =>
-        TextoRegistro.Limpiar(Regex.Replace(texto ?? "-", @"\b(sk|rk|pk|whsec)_[A-Za-z0-9_*]+", "[oculto]"), maximo);
+    private static string Seguro(string? texto, int maximo) => TextoRegistro.Limpiar(OcultarClaves(texto ?? "-", Claves()), maximo);
+
+    /// <summary>Si la búsqueda vence, se oculta el texto entero: no rompe el pago ni deja pasar una clave.</summary>
+    public static string OcultarClaves(string texto, Regex patron)
+    {
+        try
+        {
+            return patron.Replace(texto, "[oculto]");
+        }
+        catch (RegexMatchTimeoutException)
+        {
+            return "[oculto]";
+        }
+    }
+
+    [GeneratedRegex(@"\b(sk|rk|pk|whsec)_[A-Za-z0-9_*]+", RegexOptions.None, matchTimeoutMilliseconds: 100)]
+    private static partial Regex Claves();
 
     // El id viene del pedido ya validado; un «pedido» que traiga la URL base se sustituye.
     private static string UrlRetorno(string urlBase, string pedido)

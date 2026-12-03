@@ -1,6 +1,7 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using BlackHellHeim.Aplicacion.Comun.Errores;
 using BlackHellHeim.Aplicacion.Pagos;
 using BlackHellHeim.Infraestructura.Pagos;
@@ -156,6 +157,27 @@ public class StripeAdaptadorPruebas
         Assert.DoesNotContain("clave-de-relleno", linea);
         Assert.DoesNotContain('\n', linea);
         Assert.True(linea.Length < 500);
+    }
+
+    [Theory]
+    [InlineData("sk_test_51AbC****wxyz")]
+    [InlineData("whsec_AbC123")]
+    [InlineData("rk_test_AbC123")]
+    public async Task UnaClaveEnElMensajeDeStripeQuedaOculta(string clave)
+    {
+        var registro = new Registro();
+        var cuerpo = $$$"""{"error":{"message":"Clave {{{clave}}} rechazada"}}""";
+        await Assert.ThrowsAsync<ExcepcionCasoDeUso>(() => Pasarela(new Manejador(() => Json(HttpStatusCode.Unauthorized, cuerpo)), registro: registro).CrearSesionAsync(new(Guid.NewGuid(), 500, ["card"]), default));
+        var linea = Assert.Single(registro.Lineas);
+        Assert.Contains("Clave [oculto] rechazada", linea);
+        Assert.DoesNotContain("AbC", linea);
+    }
+
+    [Fact]
+    public void SiLaBusquedaDeClavesVenceSeOcultaTodoElTexto()
+    {
+        var lento = new Regex("(a+)+$", RegexOptions.None, TimeSpan.FromMilliseconds(1));
+        Assert.Equal("[oculto]", PasarelaPagoStripe.OcultarClaves("sk_test_secreta " + new string('a', 40) + "!", lento));
     }
 
     [Theory]
