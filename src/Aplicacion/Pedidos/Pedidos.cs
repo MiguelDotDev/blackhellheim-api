@@ -28,17 +28,25 @@ public sealed class CrearPedidoSolicitud
     public string? MetodoEnvioId { get; init; }
 }
 
-public sealed record LineaPedidoDto(string DisenoSlug, Guid VarianteId, int Cantidad, decimal PrecioUnitarioMxn);
+public sealed record LineaPedidoDto(string DisenoSlug, string DisenoNombre, Guid VarianteId, string Color, string Talla, int Cantidad, decimal PrecioUnitarioMxn);
 
 public sealed record PedidoDto(
     Guid Id, string Estado, IReadOnlyList<LineaPedidoDto> Lineas, decimal SubtotalMxn, decimal EnvioMxn, decimal TotalMxn,
-    DomicilioSolicitud Domicilio, string MetodoEnvioNombre, DateTimeOffset CreadoUtc);
+    DomicilioSolicitud Domicilio, string MetodoEnvioNombre, DateTimeOffset CreadoUtc, DateTimeOffset? PagadoUtc);
+
+/// <summary>Elemento del historial (HU-34): <c>Lineas</c> cuenta líneas y <c>Piezas</c> suma sus cantidades.</summary>
+public sealed record PedidoResumenDto(Guid Id, DateTimeOffset CreadoUtc, string Estado, decimal TotalMxn, int Lineas, int Piezas);
+
+public sealed record PaginaPedidosDto(IReadOnlyList<PedidoResumenDto> Elementos, int Pagina, int Tamano, int Total);
 
 public sealed record ResultadoCrearPedido(PedidoDto Pedido, bool Creado);
 
 public interface IRepositorioPedidos
 {
     Task<Pedido?> ObtenerAsync(Guid usuarioId, Guid pedidoId, CancellationToken cancelacion);
+    /// <summary>Una página de los pedidos de la usuaria, del más reciente al más antiguo, y cuántos tiene en total.</summary>
+    Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarAsync(Guid usuarioId, int pagina, int tamano, CancellationToken cancelacion);
+
     Task<Pedido?> ObtenerPorIdAsync(Guid pedidoId, CancellationToken cancelacion);
     Task<Pedido?> ObtenerPorClaveAsync(Guid usuarioId, string clave, CancellationToken cancelacion);
 
@@ -52,6 +60,8 @@ public interface IRepositorioPedidos
 public sealed record CrearPedidoComando(Guid UsuarioId, string? ClaveIdempotencia, CrearPedidoSolicitud Solicitud) : ICommand<ResultadoCasoDeUso<ResultadoCrearPedido>>;
 
 public sealed record ObtenerPedidoQuery(Guid UsuarioId, Guid PedidoId) : IQuery<ResultadoCasoDeUso<PedidoDto>>;
+
+public sealed record ListarPedidosQuery(Guid UsuarioId, int? Pagina, int? Tamano) : IQuery<ResultadoCasoDeUso<PaginaPedidosDto>>;
 
 /// <summary>Cobro confirmado por la pasarela sobre una sesión; viaja con el comando para guardarse en la misma transacción.</summary>
 public sealed record CobroSesion(string SesionId, string? Moneda, string? PaymentIntentId);
@@ -118,6 +128,20 @@ public sealed class ValidadorCrearPedido(OpcionesCarrito opciones) : IValidadorS
     }
 }
 
+public sealed class ValidadorListarPedidos : IValidadorSolicitud<ListarPedidosQuery>
+{
+    public const int TamanoPorOmision = 10;
+    public const int TamanoMaximo = 50;
+
+    public IReadOnlyList<ErrorCampo> Validar(ListarPedidosQuery q)
+    {
+        var e = new List<ErrorCampo>();
+        if (q.Pagina is < 1) e.Add(new ErrorCampo("pagina", "La página debe ser 1 o mayor."));
+        if (q.Tamano is < 1 or > TamanoMaximo) e.Add(new ErrorCampo("tamano", $"El tamaño debe estar entre 1 y {TamanoMaximo}."));
+        return e;
+    }
+}
+
 /// <summary>Línea ya resuelta contra el catálogo: slug normalizado y ids.</summary>
 internal sealed record LineaResuelta(string Slug, Guid DisenoId, Guid VarianteId, int Cantidad);
 
@@ -158,13 +182,18 @@ internal static class CalculoPedido
 
     public static async Task<PedidoDto> ADtoAsync(Pedido p, IRepositorioCarritos catalogo, CancellationToken cancelacion)
     {
-        var slugs = (await catalogo.DetallarAsync([.. p.Lineas.Select(l => (l.DisenoId, l.VarianteId))], cancelacion)).ToDictionary(d => (d.DisenoId, d.VarianteId), d => d.DisenoSlug);
+        // Nombre, color y talla salen del catálogo vigente: la línea solo guarda ids y precio.
+        var detalles = (await catalogo.DetallarAsync([.. p.Lineas.Select(l => (l.DisenoId, l.VarianteId))], cancelacion)).ToDictionary(d => (d.DisenoId, d.VarianteId));
         return new PedidoDto(
             p.Id, p.Estado.ToString(),
-            [.. p.Lineas.Select(l => new LineaPedidoDto(slugs[(l.DisenoId, l.VarianteId)], l.VarianteId, l.Cantidad, l.PrecioUnitarioMxn))],
+            [.. p.Lineas.Select(l =>
+            {
+                var d = detalles[(l.DisenoId, l.VarianteId)];
+                return new LineaPedidoDto(d.DisenoSlug, d.DisenoNombre, l.VarianteId, d.Color, d.Talla, l.Cantidad, l.PrecioUnitarioMxn);
+            })],
             p.SubtotalMxn, p.EnvioMxn, p.TotalMxn,
             new DomicilioSolicitud(p.DestinatarioNombre, p.Telefono, p.Calle, p.Ciudad, p.EstadoDomicilio, p.CodigoPostal),
-            p.MetodoEnvioNombre, p.CreadoUtc);
+            p.MetodoEnvioNombre, p.CreadoUtc, p.PagadoUtc);
     }
 
     public static string Carga(Pedido p) => JsonSerializer.Serialize(new { pedidoId = p.Id, usuarioId = p.UsuarioId });
@@ -251,6 +280,20 @@ public sealed class ManejadorObtenerPedido(IRepositorioPedidos pedidos, IReposit
         return pedido is null
             ? ResultadoCasoDeUso<PedidoDto>.Fallo(ErrorUniforme.NoEncontrado("No existe ese pedido.", contexto.IdCorrelacion))
             : ResultadoCasoDeUso<PedidoDto>.Exito(await CalculoPedido.ADtoAsync(pedido, catalogo, cancelacion));
+    }
+}
+
+public sealed class ManejadorListarPedidos(IRepositorioPedidos pedidos)
+    : IQueryHandler<ListarPedidosQuery, ResultadoCasoDeUso<PaginaPedidosDto>>
+{
+    public async ValueTask<ResultadoCasoDeUso<PaginaPedidosDto>> Handle(ListarPedidosQuery q, CancellationToken cancelacion)
+    {
+        var pagina = q.Pagina ?? 1;
+        var tamano = q.Tamano ?? ValidadorListarPedidos.TamanoPorOmision;
+        var (lista, total) = await pedidos.ListarAsync(q.UsuarioId, pagina, tamano, cancelacion);
+        return ResultadoCasoDeUso<PaginaPedidosDto>.Exito(new PaginaPedidosDto(
+            [.. lista.Select(p => new PedidoResumenDto(p.Id, p.CreadoUtc, p.Estado.ToString(), p.TotalMxn, p.Lineas.Count, p.Lineas.Sum(l => l.Cantidad)))],
+            pagina, tamano, total));
     }
 }
 

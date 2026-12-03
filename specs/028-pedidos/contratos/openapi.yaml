@@ -168,13 +168,20 @@ components:
           description: Obligatorio; id de un método devuelto por la cotización de envío (HU-26), que el servidor recotiza.
     LineaPedidoDto:
       type: object
-      required: [disenoSlug, varianteId, cantidad, precioUnitarioMxn]
+      required: [disenoSlug, disenoNombre, varianteId, color, talla, cantidad, precioUnitarioMxn]
       properties:
         disenoSlug:
           type: string
+        disenoNombre:
+          type: string
+          description: Nombre vigente del diseño en el catálogo.
         varianteId:
           type: string
           format: uuid
+        color:
+          type: string
+        talla:
+          type: string
         cantidad:
           type: integer
           format: int32
@@ -183,7 +190,7 @@ components:
           format: double
     PedidoDto:
       type: object
-      required: [id, estado, lineas, subtotalMxn, envioMxn, totalMxn, domicilio, metodoEnvioNombre, creadoUtc]
+      required: [id, estado, lineas, subtotalMxn, envioMxn, totalMxn, domicilio, metodoEnvioNombre, creadoUtc, pagadoUtc]
       properties:
         id:
           type: string
@@ -211,6 +218,10 @@ components:
         creadoUtc:
           type: string
           format: date-time
+        pagadoUtc:
+          type: [string, 'null']
+          format: date-time
+          description: Fecha en que se confirmó el pago; null si no se ha pagado.
     ProblemDetails:
       type: object
       required: [type, title, status, codigo, idCorrelacion]

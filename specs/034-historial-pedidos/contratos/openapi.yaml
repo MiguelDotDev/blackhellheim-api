@@ -1,0 +1,132 @@
+openapi: 3.1.1
+info:
+  title: BlackHellHeim API — historial de pedidos
+  version: 0.9.0
+  description: >
+    Contrato de la historia 034 (parte API). El detalle (GET /pedidos/{id}) y PedidoDto siguen en el
+    contrato de la historia 028, ampliado por esta historia.
+paths:
+  /pedidos:
+    get:
+      operationId: listarPedidos
+      summary: Pedidos de la clienta, del más reciente al más antiguo
+      security:
+        - bearer: []
+      parameters:
+        - name: pagina
+          in: query
+          description: Página, desde 1 (por omisión 1). Más allá de la última devuelve elementos vacío.
+          schema:
+            type: integer
+            format: int32
+        - name: tamano
+          in: query
+          description: Tamaño de página, de 1 a 50 (por omisión 10).
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '200':
+          description: Página de pedidos propios
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaPedidosDto'
+        '400':
+          description: pagina o tamano fuera de rango (ProblemDetails); un valor no numérico responde 400 sin cuerpo
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    PaginaPedidosDto:
+      type: object
+      required: [elementos, pagina, tamano, total]
+      properties:
+        elementos:
+          type: array
+          items:
+            $ref: '#/components/schemas/PedidoResumenDto'
+        pagina:
+          type: integer
+          format: int32
+        tamano:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+          description: Total de pedidos de la clienta, no solo los de la página.
+    PedidoResumenDto:
+      type: object
+      required: [id, creadoUtc, estado, totalMxn, lineas, piezas]
+      properties:
+        id:
+          type: string
+          format: uuid
+        creadoUtc:
+          type: string
+          format: date-time
+        estado:
+          type: string
+          description: PendientePago, Pagado, EnProduccion, Enviado, Entregado, Cancelado o Reembolsado.
+        totalMxn:
+          type: number
+          format: double
+        lineas:
+          type: integer
+          format: int32
+          description: Número de líneas del pedido.
+        piezas:
+          type: integer
+          format: int32
+          description: Suma de las cantidades de las líneas.
+    ProblemDetails:
+      type: object
+      required: [type, title, status, codigo, idCorrelacion]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI que identifica el tipo de problema.
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        codigo:
+          type: string
+          description: Código estable del error.
+        idCorrelacion:
+          type: string
+          description: Identificador de correlación de la ejecución.
+        errores:
+          type: object
+          description: Errores por campo; solo en errores de validación.
+          additionalProperties:
+            type: array
+            items:
+              type: string

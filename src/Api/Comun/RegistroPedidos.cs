@@ -12,6 +12,7 @@ public static class RegistroPedidos
     {
         servicios.AddScoped<IRepositorioPedidos, RepositorioPedidos>();
         servicios.AddScoped<IValidadorSolicitud<CrearPedidoComando>, ValidadorCrearPedido>();
+        servicios.AddScoped<IValidadorSolicitud<ListarPedidosQuery>, ValidadorListarPedidos>();
         servicios.AddScoped<ManejadorCotizarEnvio>();
         return servicios;
     }
