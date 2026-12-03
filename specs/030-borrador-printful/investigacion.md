@@ -1,0 +1,2 @@
+# Supuestos de Printful que fija el código (HU-30)
+**NO verificados con token real** (`[MANUAL]`, T002): `POST /v2/orders` (nace `draft`), `external_id`, `GET /v2/orders/@{external_id}`, `POST /v2/orders/@{external_id}/confirmation`, destinatario de México sin `state_code`, posición y técnica `front`/`dtg` (las de `Mockups__*`) y que un 400 al crear significa datos rechazados. Fuentes y razonamiento en [research.md](research.md).

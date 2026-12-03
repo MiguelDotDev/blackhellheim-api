@@ -10,6 +10,8 @@ namespace BlackHellHeim.Infraestructura.Printful;
 public sealed class ManejadorReintentos : DelegatingHandler
 {
     public const int MaximoReintentos = 3;
+    /// <summary>Marca una solicitud no repetible: solo se reintenta ante 429 (no se procesó), nunca ante 5xx o fallos de red.</summary>
+    public static readonly HttpRequestOptionsKey<bool> NoRepetible = new("BlackHellHeim.NoRepetible");
     public static readonly TimeSpan TopeEspera = TimeSpan.FromSeconds(60);
 
     private readonly TimeSpan _tiempoPorIntento;
@@ -34,6 +36,7 @@ public sealed class ManejadorReintentos : DelegatingHandler
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage solicitud, CancellationToken cancelacion)
     {
+        var repetible = !solicitud.Options.TryGetValue(NoRepetible, out var unica) || !unica;
         for (var intento = 0; ; intento++)
         {
             HttpResponseMessage? respuesta = null;
@@ -50,13 +53,13 @@ public sealed class ManejadorReintentos : DelegatingHandler
                     throw new TimeoutException("El proveedor no respondió a tiempo.");
                 }
             }
-            catch (HttpRequestException) when (intento < MaximoReintentos)
+            catch (HttpRequestException) when (repetible && intento < MaximoReintentos)
             {
                 await _esperar(Creciente(intento), cancelacion);
                 continue;
             }
 
-            var reintentable = respuesta.StatusCode == HttpStatusCode.TooManyRequests || (int)respuesta.StatusCode >= 500;
+            var reintentable = respuesta.StatusCode == HttpStatusCode.TooManyRequests || (repetible && (int)respuesta.StatusCode >= 500);
             if (!reintentable || intento >= MaximoReintentos)
             {
                 return respuesta;

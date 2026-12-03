@@ -11,6 +11,8 @@ public sealed class OpcionesPrintful
     /// <summary>Secreto HMAC del webhook (<c>Printful__SecretoWebhook</c>); vacío = endpoint en 503. Nunca versionado.</summary>
     public string SecretoWebhook { get; set; } = "";
     public string CabeceraFirma { get; set; } = "x-pf-webhook-signature";
+    /// <summary>Bandera real (<c>Printful__ConfirmarPedidosReales</c>, HU-30): confirmar genera cobro y envío. Apagada por omisión.</summary>
+    public bool ConfirmarPedidosReales { get; set; }
     public int MinutosCache { get; set; } = 10;
 
     /// <summary>Categorías de playeras en /v2/catalog-categories (verificadas 2026-11-13): 24 hombre, 32 mujer, 38 niños.</summary>

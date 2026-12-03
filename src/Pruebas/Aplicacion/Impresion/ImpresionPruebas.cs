@@ -9,6 +9,10 @@ public class ImpresionPruebas
 {
     private sealed class ProveedorFalso : IProveedorImpresion
     {
+    public Task<PedidoProveedor?> ObtenerPedidoPorExternalIdAsync(string externalId, CancellationToken cancelacion) => throw new NotImplementedException();
+    public Task<PedidoProveedor> CrearPedidoBorradorAsync(SolicitudPedidoProveedor solicitud, CancellationToken cancelacion) => throw new NotImplementedException();
+    public Task ConfirmarPedidoAsync(string externalId, CancellationToken cancelacion) => throw new NotImplementedException();
+
         public string? UltimaCategoria { get; private set; }
         public bool Existe { get; set; } = true;
         public Task<string> CrearTareaMockupAsync(SolicitudMockup s, CancellationToken c) => throw new NotSupportedException();

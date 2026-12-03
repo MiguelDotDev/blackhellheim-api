@@ -6,6 +6,10 @@ namespace BlackHellHeim.Pruebas.Dobles;
 /// <summary>Printful falso solo para cotizar envíos: guarda las solicitudes recibidas y nunca toca la red.</summary>
 public sealed class ProveedorEnviosFalso : IProveedorImpresion
 {
+    public Task<PedidoProveedor?> ObtenerPedidoPorExternalIdAsync(string externalId, CancellationToken cancelacion) => throw new NotImplementedException();
+    public Task<PedidoProveedor> CrearPedidoBorradorAsync(SolicitudPedidoProveedor solicitud, CancellationToken cancelacion) => throw new NotImplementedException();
+    public Task ConfirmarPedidoAsync(string externalId, CancellationToken cancelacion) => throw new NotImplementedException();
+
     public List<SolicitudCotizacion> Solicitudes { get; } = [];
     public List<TarifaProveedor> Tarifas { get; } = [new("STANDARD", "Envío estándar", 8.95m, "USD", 3, 7)];
     public Exception? Falla { get; set; }

@@ -22,7 +22,7 @@
 1. Ampliar `IProveedorImpresion` con `CrearPedidoBorradorAsync`, `ObtenerPedidoPorExternalIdAsync` y `ConfirmarPedidoAsync` (actualizando adaptador y dobles).
 2. Caso de uso `CrearBorradorPrintful(mensajeId)`: verifica estado del pedido (`Pagado`), arma la solicitud (por cada línea: arte público del `DisenoId` de la línea y `PrintfulVarianteId` de su `VarianteId`; más domicilio y envío), crea o reutiliza el borrador, registra `BorradorPedido`, confirma solo con la bandera y pasa el pedido a `EnProduccion`.
 3. `ServicioDespachoSalida : BackgroundService` con reclamo condicional y reintentos con espera creciente (5 intentos); falla definitiva marca `Error` y `ProcesadoUtc`.
-4. Opciones `Printful__ConfirmarPedidosReales` (false) y `Salida__IntervaloSegundos` (15) validadas al arrancar.
+4. Opciones `Printful__ConfirmarPedidosReales` (false) y `Salida__IntervaloSegundos` (15) validadas al arrancar; `Salida__Activa` (true) apaga el despachador. Cada mensaje se reclama apartándolo 10 min (el envío se corta a los 5).
 
 ## Estructura
 `Dominio/Pedidos/BorradorPedido`, `Aplicacion/Pedidos/CrearBorradorPrintful`, `Infraestructura/Printful` y `Infraestructura/Pedidos`, `Api/Comun/RegistroSalida.cs`, migración `AgregarBorradoresPedido`.
