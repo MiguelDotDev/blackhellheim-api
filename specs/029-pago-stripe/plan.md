@@ -25,6 +25,7 @@
 4. `ManejadorPagoStripe`: busca el intento por `SesionStripeId` y llama a `MarcarPedidoPagadoComando(PedidoId, ImporteEsperadoCentavos)` (solo tras comprobar `currency = mxn`). El comando distingue `Marcado`, `YaEstabaPagado` (Pagado o posterior), `ImporteDistinto` y `NoPagable`; pedido, mensaje outbox e intento se guardan en una sola transacción y cada reintento por concurrencia relee pedido e intento. Errores temporales → excepción (500); definitivos → alerta o aviso y 200.
 5. Concurrencia: `Pedido.Estado` y `Pedido.TotalMxn` son tokens de concurrencia.
 6. Opciones validadas al arrancar: `Stripe__ClaveSecreta`, `Stripe__SecretoWebhook`, `Stripe__UrlExito`, `Stripe__UrlCancelacion`, `Stripe__MetodosPago` (una sola variable separada por comas, `card,oxxo`; solo se admiten esos dos), `Stripe__DiasVigenciaOxxo` (3; rango 1–7), `Stripe__HorasExpiracion` (23; rango 1–23: Stripe admite hasta 24 h y 24 queda en el límite). Sin clave el pago responde 503; sin secreto el webhook responde 503.
+7. URLs de retorno (RF-009): el adaptador las arma con `UriBuilder` a partir de la URL base y de `SolicitudSesionPago.PedidoId`; quita cualquier `pedido` previo y añade el del pedido. La validación de arranque de las URLs base no cambia. Sin migración ni dependencias.
 
 Decisiones tomadas al implementar:
 - `IntentoPago.Estado` es token de concurrencia: un `completed` sin pagar que llegue a la vez que el cobro no puede pisarlo.
