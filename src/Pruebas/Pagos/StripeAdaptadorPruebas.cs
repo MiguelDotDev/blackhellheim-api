@@ -1,10 +1,12 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.RegularExpressions;
 using BlackHellHeim.Aplicacion.Comun.Errores;
 using BlackHellHeim.Aplicacion.Pagos;
 using BlackHellHeim.Infraestructura.Pagos;
 using BlackHellHeim.Pruebas.Dobles;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Xunit;
@@ -126,8 +128,68 @@ public class StripeAdaptadorPruebas
         }
     }
 
-    internal static PasarelaPagoStripe Pasarela(Manejador m, OpcionesStripe? o = null) => new(new HttpClient(m), Microsoft.Extensions.Options.Options.Create(o ?? Opciones()),
-        new RelojFalso(Ahora), new ContextoEjecucionFalso { IdCorrelacion = "c" }, NullLogger<PasarelaPagoStripe>.Instance);
+    internal static PasarelaPagoStripe Pasarela(Manejador m, OpcionesStripe? o = null, ILogger<PasarelaPagoStripe>? registro = null) => new(new HttpClient(m), Microsoft.Extensions.Options.Options.Create(o ?? Opciones()),
+        new RelojFalso(Ahora), new ContextoEjecucionFalso { IdCorrelacion = "c" }, registro ?? NullLogger<PasarelaPagoStripe>.Instance);
+
+    private sealed class Registro : ILogger<PasarelaPagoStripe>
+    {
+        public List<string> Lineas { get; } = [];
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+        public bool IsEnabled(LogLevel nivel) => true;
+        public void Log<TState>(LogLevel nivel, EventId id, TState estado, Exception? e, Func<TState, Exception?, string> formato) => Lineas.Add(formato(estado, e));
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    public async Task ElErrorDeStripeSeRegistraRecortadoYSinClaves(HttpStatusCode estado)
+    {
+        var mensaje = "Clave sk_test_****abcd no válida\\nfalsa " + new string('x', 1000);
+        var cuerpo = $$$"""{"error":{"type":"invalid_request_error","code":"parameter_unknown","param":"payment_method_types","message":"{{{mensaje}}}","extra":"no-registrar"}}""";
+        var registro = new Registro();
+
+        await Assert.ThrowsAsync<ExcepcionCasoDeUso>(() => Pasarela(new Manejador(() => Json(estado, cuerpo)), registro: registro).CrearSesionAsync(new(Guid.NewGuid(), 500, ["card"]), default));
+
+        var linea = Assert.Single(registro.Lineas);
+        Assert.Contains("tipo invalid_request_error, código parameter_unknown, parámetro payment_method_types: Clave [oculto] no válida falsa", linea);
+        Assert.DoesNotContain("sk_test", linea);
+        Assert.DoesNotContain("no-registrar", linea);
+        Assert.DoesNotContain("clave-de-relleno", linea);
+        Assert.DoesNotContain('\n', linea);
+        Assert.True(linea.Length < 500);
+    }
+
+    [Theory]
+    [InlineData("sk_test_51AbC****wxyz")]
+    [InlineData("whsec_AbC123")]
+    [InlineData("rk_test_AbC123")]
+    public async Task UnaClaveEnElMensajeDeStripeQuedaOculta(string clave)
+    {
+        var registro = new Registro();
+        var cuerpo = $$$"""{"error":{"message":"Clave {{{clave}}} rechazada"}}""";
+        await Assert.ThrowsAsync<ExcepcionCasoDeUso>(() => Pasarela(new Manejador(() => Json(HttpStatusCode.Unauthorized, cuerpo)), registro: registro).CrearSesionAsync(new(Guid.NewGuid(), 500, ["card"]), default));
+        var linea = Assert.Single(registro.Lineas);
+        Assert.Contains("Clave [oculto] rechazada", linea);
+        Assert.DoesNotContain("AbC", linea);
+    }
+
+    [Fact]
+    public void SiLaBusquedaDeClavesVenceSeOcultaTodoElTexto()
+    {
+        var lento = new Regex("(a+)+$", RegexOptions.None, TimeSpan.FromMilliseconds(1));
+        Assert.Equal("[oculto]", PasarelaPagoStripe.OcultarClaves("sk_test_secreta " + new string('a', 40) + "!", lento));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("[]")]
+    [InlineData("""{"error":"texto"}""")]
+    public async Task UnErrorIlegibleRegistraElEstadoHttp(string cuerpo)
+    {
+        var registro = new Registro();
+        await Assert.ThrowsAsync<ExcepcionCasoDeUso>(() => Pasarela(new Manejador(() => Json(HttpStatusCode.BadRequest, cuerpo)), registro: registro).CrearSesionAsync(new(Guid.NewGuid(), 500, ["card"]), default));
+        Assert.Contains("HTTP 400", Assert.Single(registro.Lineas));
+    }
 
     private static HttpResponseMessage Json(HttpStatusCode estado, string json) => new(estado) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
 
@@ -145,7 +207,8 @@ public class StripeAdaptadorPruebas
         Assert.Equal("Bearer clave-de-relleno", m.Peticion.Headers.Authorization!.ToString());
         var f = m.Formulario;
         Assert.Equal(("payment", "mxn", "57900", "1"), (f["mode"], f["line_items[0][price_data][currency]"], f["line_items[0][price_data][unit_amount]"], f["line_items[0][quantity]"]));
-        Assert.Equal(("card", "oxxo", "3"), (f["payment_method_types[0]"], f["payment_method_types[1]"], f["payment_method_options[oxxo][expires_after_days]"]));
+        Assert.Equal(("card", "oxxo", "3"), (f["allowed_payment_method_types[0]"], f["allowed_payment_method_types[1]"], f["payment_method_options[oxxo][expires_after_days]"]));
+        Assert.DoesNotContain(f.Keys, k => k.StartsWith("payment_method_types", StringComparison.Ordinal));
         Assert.Equal((pedido.ToString(), pedido.ToString(), expira.ToString()), (f["client_reference_id"], f["metadata[pedido_id]"], f["expires_at"]));
         Assert.Equal(($"https://web.test/exito?pedido={pedido}", $"https://web.test/cancelado?pedido={pedido}"), (f["success_url"], f["cancel_url"]));
     }

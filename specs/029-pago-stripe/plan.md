@@ -33,6 +33,9 @@ Decisiones tomadas al implementar:
 - La pasarela no reintenta: repetir la creación dejaría sesiones de más.
 - Un interbloqueo (1205) al guardar el inicio del pago cuenta como carrera perdida.
 
+## Corrección tras la prueba real (2026-12-03)
+Stripe ya no admite `payment_method_types` al crear la sesión (400 en producción). El adaptador envía `allowed_payment_method_types[]` con la misma lista de `Stripe__MetodosPago`; la regla de OXXO por importe no cambia. Las pruebas no lo detectaron porque comprobaban la forma documentada antes del cambio. Además, ante un error se registran `error.type`, `error.code`, `error.param` y `error.message` (recortado y sin claves). Detalle en [research.md](research.md).
+
 ## Estructura
 `Dominio/Pagos`, `Aplicacion/Pagos`, `Infraestructura/Pagos` (adaptador, verificador, repositorio), `Api/Endpoints/PagosEndpoints.cs`, migración `AgregarIntentosPago`. Se tocan además `Aplicacion/Pedidos` (comando y recálculo), `Aplicacion/Webhooks` y la configuración EF de `Pedido`.
 

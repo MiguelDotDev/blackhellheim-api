@@ -40,6 +40,11 @@ Criterio independiente: cada evento deja el intento y el pedido en el estado esp
 - [x] T020 [BE] Pruebas primero en `src/Pruebas/Pagos`: URL base sin parámetros, con parámetros previos (y con un `pedido` previo, que se sustituye) y petición del cliente con otro id que no llega a las URLs.
 - [x] T021 [BE] `PasarelaPagoStripe`: construir `success_url` y `cancel_url` con `UriBuilder` añadiendo `pedido`.
 
+## Fase 8: hallazgo de la prueba real (2026-12-03)
+- [x] T022 [BE] Stripe rechaza `payment_method_types` (400): pruebas del cuerpo enviado y `PasarelaPagoStripe` con `allowed_payment_method_types[]`.
+- [x] T023 [BE] El 400 no se podía diagnosticar: registrar tipo, código, parámetro y mensaje recortado del error de Stripe, sin claves ni petición.
+- [ ] T024 [MANUAL] Repetir en producción el inicio del pago y confirmar los métodos que ofrece la sesión.
+
 ## Dependencias y paralelismo
 HU-28 implementada. Fase 2 bloquea el resto; US2 es independiente de US1; US3 necesita ambas. MVP = fases 1–5.
 
