@@ -17,6 +17,7 @@
 - **RF-002** Orden por fecha de creación descendente.
 - **RF-003** `pagina` desde 1 (por omisión 1); `tamano` de 1 a 50 (por omisión 10); fuera de rango → `400`.
 - **RF-004** Cada elemento: `id`, `creadoUtc`, `estado`, `totalMxn`, `lineas`, `piezas`.
+- **RF-007** `estado` se declara en el OpenAPI como enum con los estados del dominio.
 - **RF-005** El detalle agrega `disenoNombre`, `color` y `talla` por línea y `pagadoUtc`.
 - **RF-006** No se publican ids de Printful, alertas, intentos de pago, clave de idempotencia, huella ni id de usuaria.
 

@@ -197,7 +197,7 @@ components:
           format: uuid
         estado:
           type: string
-          description: PendientePago, Pagado, EnProduccion, Enviado, Entregado, Cancelado o Reembolsado.
+          enum: [PendientePago, Pagado, EnProduccion, Enviado, Entregado, Cancelado, Reembolsado]
         lineas:
           type: array
           items:

@@ -87,7 +87,7 @@ components:
           format: date-time
         estado:
           type: string
-          description: PendientePago, Pagado, EnProduccion, Enviado, Entregado, Cancelado o Reembolsado.
+          enum: [PendientePago, Pagado, EnProduccion, Enviado, Entregado, Cancelado, Reembolsado]
         totalMxn:
           type: number
           format: double
