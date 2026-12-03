@@ -112,7 +112,7 @@ public class StripeAdaptadorPruebas
     }
 
     // --- Adaptador ---
-    private sealed class Manejador(Func<HttpResponseMessage> responder) : HttpMessageHandler
+    internal sealed class Manejador(Func<HttpResponseMessage> responder) : HttpMessageHandler
     {
         public HttpRequestMessage? Peticion { get; private set; }
         public Dictionary<string, string> Formulario { get; private set; } = [];
@@ -126,7 +126,7 @@ public class StripeAdaptadorPruebas
         }
     }
 
-    private static PasarelaPagoStripe Pasarela(Manejador m) => new(new HttpClient(m), Microsoft.Extensions.Options.Options.Create(Opciones()),
+    internal static PasarelaPagoStripe Pasarela(Manejador m, OpcionesStripe? o = null) => new(new HttpClient(m), Microsoft.Extensions.Options.Options.Create(o ?? Opciones()),
         new RelojFalso(Ahora), new ContextoEjecucionFalso { IdCorrelacion = "c" }, NullLogger<PasarelaPagoStripe>.Instance);
 
     private static HttpResponseMessage Json(HttpStatusCode estado, string json) => new(estado) { Content = new StringContent(json, Encoding.UTF8, "application/json") };
@@ -147,7 +147,24 @@ public class StripeAdaptadorPruebas
         Assert.Equal(("payment", "mxn", "57900", "1"), (f["mode"], f["line_items[0][price_data][currency]"], f["line_items[0][price_data][unit_amount]"], f["line_items[0][quantity]"]));
         Assert.Equal(("card", "oxxo", "3"), (f["payment_method_types[0]"], f["payment_method_types[1]"], f["payment_method_options[oxxo][expires_after_days]"]));
         Assert.Equal((pedido.ToString(), pedido.ToString(), expira.ToString()), (f["client_reference_id"], f["metadata[pedido_id]"], f["expires_at"]));
-        Assert.Equal(("https://web.test/exito", "https://web.test/cancelado"), (f["success_url"], f["cancel_url"]));
+        Assert.Equal(($"https://web.test/exito?pedido={pedido}", $"https://web.test/cancelado?pedido={pedido}"), (f["success_url"], f["cancel_url"]));
+    }
+
+    [Theory]
+    [InlineData("https://web.test/exito", "https://web.test/exito?pedido={0}")]
+    [InlineData("https://web.test:8443/exito?origen=stripe&q=a%20b%26c#fin", "https://web.test:8443/exito?origen=stripe&q=a%20b%26c&pedido={0}#fin")]
+    [InlineData("https://web.test/exito?pedido=otro&x=1&PEDIDO=mas", "https://web.test/exito?x=1&pedido={0}")]
+    public async Task LasUrlsDeRetornoLlevanElIdDelPedido(string urlBase, string esperada)
+    {
+        var pedido = Guid.NewGuid();
+        var o = Opciones();
+        (o.UrlExito, o.UrlCancelacion) = (urlBase, urlBase);
+        var m = new Manejador(() => Json(HttpStatusCode.OK, """{"id":"cs","url":"https://c.test","expires_at":1}"""));
+
+        await Pasarela(m, o).CrearSesionAsync(new(pedido, 500, ["card"]), default);
+
+        var url = string.Format(esperada, pedido);
+        Assert.Equal((url, url), (m.Formulario["success_url"], m.Formulario["cancel_url"]));
     }
 
     [Fact]

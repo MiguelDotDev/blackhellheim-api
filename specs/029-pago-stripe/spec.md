@@ -39,6 +39,7 @@ Dos sesiones del mismo pedido pagadas (la segunda queda marcada `PagoDuplicado` 
 - **RF-005** Intentos de pago con estados `Creado`, `Pendiente`, `Pagado`, `Fallido`, `Expirado`; como máximo un intento vigente (`Creado` o `Pendiente`) por pedido, garantizado en la base. Los cobros que requieren revisión guardan alerta (`ImporteDistinto`, `PagoDuplicado`, `PedidoNoPagable`), monto, moneda y `PaymentIntent`.
 - **RF-008** `MarcarPedidoPagado` recibe el importe esperado y compara sobre el mismo objeto; `TotalMxn` es además token de concurrencia para que un recálculo simultáneo no pueda cambiarlo entre la comparación y el guardado.
 - **RF-006** El monto de la sesión sale del pedido en el servidor; el cliente no envía montos (principio V).
+- **RF-009** `success_url` y `cancel_url` son `Stripe__UrlExito` y `Stripe__UrlCancelacion` con el parámetro de consulta `pedido=<id del pedido>`. El id sale del pedido ya validado (de la dueña), nunca de datos del cliente; los demás parámetros de la URL base y su esquema se conservan, y un `pedido` que ya traiga la base se sustituye. La web no debe tratar ese parámetro como prueba de pago.
 - **RF-007** Pruebas de éxito, error y validación con dobles; claves y secretos solo por configuración, nunca en el repositorio.
 
 ## Criterios de éxito

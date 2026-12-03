@@ -36,7 +36,11 @@ Criterio independiente: cada evento deja el intento y el pedido en el estado esp
 ## Fase 6: Cierre
 - [x] T019 [BE] [CI] Quitar `x-pendiente`, `dotnet build`/`dotnet test` en verde, `Stripe__*` en `compose.yaml` (`${BHH_STRIPE_CLAVE:-}`, `${BHH_STRIPE_SECRETO_WEBHOOK:-}`) y `.env.example` sin valores; sin secretos nuevos en los flujos de CI. Tareas marcadas, fila de `docs/scrum/backlog.md` en Hecha para la parte API y commit `HU-29: pago con Stripe`.
 
+## Fase 7: id del pedido en las URLs de retorno (RF-009)
+- [x] T020 [BE] Pruebas primero en `src/Pruebas/Pagos`: URL base sin parámetros, con parámetros previos (y con un `pedido` previo, que se sustituye) y petición del cliente con otro id que no llega a las URLs.
+- [x] T021 [BE] `PasarelaPagoStripe`: construir `success_url` y `cancel_url` con `UriBuilder` añadiendo `pedido`.
+
 ## Dependencias y paralelismo
 HU-28 implementada. Fase 2 bloquea el resto; US2 es independiente de US1; US3 necesita ambas. MVP = fases 1–5.
 
-**Trazabilidad**: RF-001→T008,T011,T013–T014; RF-002→T007,T010; RF-003→T012,T014; RF-004→T013–T014,T018; RF-005→T004–T006,T009,T016–T017; RF-006→T008,T011; RF-007→todas; RF-008→T006,T009,T015,T017; CE-001→T012; CE-002→T018; CE-003→T015–T016.
+**Trazabilidad**: RF-001→T008,T011,T013–T014; RF-002→T007,T010; RF-003→T012,T014; RF-004→T013–T014,T018; RF-005→T004–T006,T009,T016–T017; RF-006→T008,T011; RF-007→todas; RF-008→T006,T009,T015,T017; RF-009→T020–T021; CE-001→T012; CE-002→T018; CE-003→T015–T016.

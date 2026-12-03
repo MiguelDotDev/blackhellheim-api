@@ -29,8 +29,8 @@ public sealed class PasarelaPagoStripe(
             ["client_reference_id"] = pedido,
             ["metadata[pedido_id]"] = pedido,
             ["expires_at"] = reloj.GetUtcNow().AddHours(o.HorasExpiracion).ToUnixTimeSeconds().ToString(CultureInfo.InvariantCulture),
-            ["success_url"] = o.UrlExito,
-            ["cancel_url"] = o.UrlCancelacion
+            ["success_url"] = UrlRetorno(o.UrlExito, pedido),
+            ["cancel_url"] = UrlRetorno(o.UrlCancelacion, pedido)
         };
         for (var i = 0; i < s.Metodos.Count; i++) campos[$"payment_method_types[{i}]"] = s.Metodos[i];
         if (s.Metodos.Contains("oxxo")) campos["payment_method_options[oxxo][expires_after_days]"] = o.DiasVigenciaOxxo.ToString(CultureInfo.InvariantCulture);
@@ -60,6 +60,16 @@ public sealed class PasarelaPagoStripe(
         {
             throw Fallo();
         }
+    }
+
+    // El id viene del pedido ya validado; un «pedido» que traiga la URL base se sustituye.
+    private static string UrlRetorno(string urlBase, string pedido)
+    {
+        var url = new UriBuilder(urlBase);
+        var previos = url.Query.TrimStart('?').Split('&', StringSplitOptions.RemoveEmptyEntries)
+            .Where(p => !Uri.UnescapeDataString(p.Split('=')[0]).Equals("pedido", StringComparison.OrdinalIgnoreCase));
+        url.Query = string.Join('&', previos.Append($"pedido={pedido}"));
+        return url.Uri.AbsoluteUri;
     }
 
     private ExcepcionCasoDeUso Fallo() => new(ErrorUniforme.PasarelaFallo(contexto.IdCorrelacion));
