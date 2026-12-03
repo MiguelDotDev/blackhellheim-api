@@ -117,7 +117,8 @@ public sealed class ManejadorListarCatalogo(IConsultasCatalogo consultas, ICalcu
             _ => candidatos.OrderByDescending(c => c.Fila.CreadoUtc).ThenBy(c => c.Fila.Id)
         };
 
-        var elementos = ordenados.Skip((pagina - 1) * tamano).Take(tamano)
+        var salto = (int)Math.Min((long)(pagina - 1) * tamano, candidatos.Count); // en long: una página enorme no debe desbordar a un salto negativo
+        var elementos = ordenados.Skip(salto).Take(tamano)
             .Select(c => new PlayeraResumenDto(c.Fila.Slug, c.Fila.Nombre, c.Fila.ImagenUrl, c.PrecioDesde, Colores(c.Fila.Variantes)))
             .ToList();
         return ResultadoCasoDeUso<PaginaPlayerasDto>.Exito(new PaginaPlayerasDto(elementos, pagina, tamano, candidatos.Count));
