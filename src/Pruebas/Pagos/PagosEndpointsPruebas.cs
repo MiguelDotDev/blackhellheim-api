@@ -31,7 +31,7 @@ public class PagosEndpointsPruebas(FabricaApiPruebas fabrica) : IClassFixture<Fa
     private sealed record Sitio(Func<Guid?, HttpClient> Cliente, RepositorioPedidosEnMemoria Pedidos, PasarelaPagoFalsa Pasarela,
         RepositorioEventosEnMemoria Eventos, ConsumidorFalso Consumidor, Guid PedidoId);
 
-    private Sitio Preparar(bool conClave = true, bool conSecreto = true)
+    private Sitio Preparar(bool conClave = true, bool conSecreto = true, IPasarelaPago? adaptador = null)
     {
         var catalogo = new RepositorioCarritosEnMemoria();
         var d = catalogo.AgregarDiseno("calavera");
@@ -59,7 +59,7 @@ public class PagosEndpointsPruebas(FabricaApiPruebas fabrica) : IClassFixture<Fa
                 s.AddSingleton<IRepositorioCarritos>(catalogo);
                 s.AddSingleton<IRepositorioPedidos>(pedidos);
                 s.AddSingleton<IRepositorioPagos>(new RepositorioPagosEnMemoria());
-                s.AddSingleton<IPasarelaPago>(pasarela);
+                s.AddSingleton<IPasarelaPago>(adaptador ?? pasarela);
                 s.AddSingleton<ICalculadoraPrecios>(new CalculadoraPreciosFalsa());
                 s.AddSingleton<IProveedorImpresion>(new ProveedorEnviosFalso());
                 s.AddSingleton<ICacheCotizacionesEnvio>(new CacheCotizacionesFalsa());
@@ -111,6 +111,24 @@ public class PagosEndpointsPruebas(FabricaApiPruebas fabrica) : IClassFixture<Fa
         Assert.Equal(HttpStatusCode.NotFound, (await Pagar(s, Guid.NewGuid())).StatusCode);
         s.Pedidos.Pedidos[0].MarcarPagado(DateTimeOffset.UtcNow);
         Assert.Equal(HttpStatusCode.Conflict, (await Pagar(s, Usuaria)).StatusCode);
+    }
+
+    [Fact]
+    public async Task ElClienteNoPuedeInyectarOtroIdEnLasUrlsDeRetorno()
+    {
+        var m = new StripeAdaptadorPruebas.Manejador(() => new(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"id":"cs","url":"https://c.test","expires_at":4102444800}""")
+        });
+        var s = Preparar(adaptador: StripeAdaptadorPruebas.Pasarela(m));
+        var otro = Guid.NewGuid();
+
+        var r = await s.Cliente(Usuaria).PostAsync($"/pedidos/{s.PedidoId}/pago?pedido={otro}&id={otro}",
+            new StringContent($$"""{"pedido":"{{otro}}","pedidoId":"{{otro}}","urlExito":"https://otro.test"}""", Encoding.UTF8, "application/json"));
+
+        Assert.Equal(HttpStatusCode.OK, r.StatusCode);
+        Assert.Equal(($"https://web.test/exito?pedido={s.PedidoId}", $"https://web.test/cancelado?pedido={s.PedidoId}"),
+            (m.Formulario["success_url"], m.Formulario["cancel_url"]));
     }
 
     [Theory]
