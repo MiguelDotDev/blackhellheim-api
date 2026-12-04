@@ -145,6 +145,26 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("BlackHellHeim.Dominio.Deseos.Deseo", b =>
+                {
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DisenoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreadoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("UsuarioId", "DisenoId");
+
+                    b.HasIndex("DisenoId");
+
+                    b.HasIndex("UsuarioId", "CreadoUtc");
+
+                    b.ToTable("ListaDeseos", "dbo");
+                });
+
             modelBuilder.Entity("BlackHellHeim.Dominio.Disenos.ArchivoArte", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1141,6 +1161,21 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                         .WithMany()
                         .HasForeignKey("DisenoId", "VarianteId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Deseos.Deseo", b =>
+                {
+                    b.HasOne("BlackHellHeim.Dominio.Disenos.Diseno", null)
+                        .WithMany()
+                        .HasForeignKey("DisenoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlackHellHeim.Infraestructura.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

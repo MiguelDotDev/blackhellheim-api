@@ -1,0 +1,180 @@
+openapi: 3.1.1
+info:
+  title: BlackHellHeim API — lista de deseos
+  version: 0.1.0
+paths:
+  /deseos:
+    get:
+      operationId: listarDeseos
+      summary: Lista de deseos de la usuaria, solo con diseños publicados, de lo más reciente a lo más antiguo
+      security:
+        - bearer: []
+      parameters:
+        - name: pagina
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: tamano
+          in: query
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '200':
+          description: Página de la lista
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaDeseosDto'
+        '400':
+          description: Paginación fuera de rango
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /deseos/{disenoSlug}:
+    put:
+      operationId: agregarDeseo
+      summary: Agrega un diseño publicado (idempotente)
+      security:
+        - bearer: []
+      parameters:
+        - name: disenoSlug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: El diseño está en la lista
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Diseño inexistente o no publicado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: La lista ya tiene el máximo de 100 diseños visibles
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    delete:
+      operationId: quitarDeseo
+      summary: Quita un diseño (idempotente; responde 204 aunque no esté, no exista o ya no esté publicado)
+      security:
+        - bearer: []
+      parameters:
+        - name: disenoSlug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: El diseño no está en la lista
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    DeseoDto:
+      type: object
+      required: [slug, nombre, imagenUrl, precioDesdeMxn]
+      properties:
+        slug:
+          type: string
+        nombre:
+          type: string
+        imagenUrl:
+          type: [string, 'null']
+        precioDesdeMxn:
+          type: [number, 'null']
+          format: double
+    PaginaDeseosDto:
+      type: object
+      required: [elementos, pagina, tamano, total]
+      properties:
+        elementos:
+          type: array
+          items:
+            $ref: '#/components/schemas/DeseoDto'
+        pagina:
+          type: integer
+          format: int32
+        tamano:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+    ProblemDetails:
+      type: object
+      required: [type, title, status, codigo, idCorrelacion]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI que identifica el tipo de problema.
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        codigo:
+          type: string
+          description: Código estable del error.
+        idCorrelacion:
+          type: string
+          description: Identificador de correlación de la ejecución.
+        errores:
+          type: object
+          description: Errores por campo; solo en errores de validación.
+          additionalProperties:
+            type: array
+            items:
+              type: string
