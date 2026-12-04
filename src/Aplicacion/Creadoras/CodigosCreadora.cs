@@ -26,6 +26,10 @@ public interface IRepositorioCodigosCreadora
     Task<bool> CrearAsync(CodigoCreadora codigo, CancellationToken cancelacion);
 
     Task<(IReadOnlyList<CodigoCreadora> Codigos, int Total)> ListarAsync(int pagina, int tamano, CancellationToken cancelacion);
+
+    /// <summary>Todos, activos o no, por código ascendente (resumen de ventas, HU-38).</summary>
+    // shortcut: sin paginar porque los códigos se crean a mano; paginar si llegan a cientos.
+    Task<IReadOnlyList<CodigoCreadora>> ListarTodosAsync(CancellationToken cancelacion);
 }
 
 public static class MensajesCodigoCreadora
