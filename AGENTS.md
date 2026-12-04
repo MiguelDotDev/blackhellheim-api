@@ -26,7 +26,8 @@ API .NET 10 de la tienda BlackHellHeim (playeras Print-On-Demand, México, MXN).
 ```bash
 dotnet build
 dotnet test
-dotnet ef migrations add <Nombre> -p src/Infraestructura -s src/Api
+# requiere dotnet tool restore y ConnectionStrings__BlackHellHeim en el entorno (ver .env.example)
+dotnet ef migrations add <Nombre> -p src/Infraestructura -s src/Infraestructura
 docker compose up -d   # SQL Server y Azurite locales
 ```
 

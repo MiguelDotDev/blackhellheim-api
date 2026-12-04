@@ -30,7 +30,7 @@
 - **RF-008 Idempotencia**: el código normalizado forma parte de la huella de `POST /pedidos`. La huella de una petición sin código es idéntica a la anterior a esta historia.
 - **RF-009 Repetición**: repetir una creación ya hecha devuelve el pedido guardado (`200`) aunque el código se haya desactivado después.
 - **RF-010 Lectura**: `PedidoDto` (respuesta de `POST /pedidos` y `GET /pedidos/{id}`) expone `codigoCreadora` (`string` o `null`) a la dueña del pedido. El resumen del historial no cambia.
-- **RF-011 Validación previa**: `POST /codigos-creadora/validar`, con sesión, limitado a 10 solicitudes por minuto y usuaria (`429`). No reserva nada ni revela el nombre de la creadora.
+- **RF-011 Validación previa**: `POST /codigos-creadora/validar`, con sesión, limitado a 10 solicitudes por minuto y usuaria (`429`, con `retryAfter` en segundos en el cuerpo, declarado en el contrato). No reserva nada ni revela el nombre de la creadora.
 - **RF-012 Administración**: `POST` y `GET /admin/codigos-creadora`, solo rol `Administrador`.
 
 ## Casos de idempotencia (misma usuaria y misma `Idempotency-Key`)

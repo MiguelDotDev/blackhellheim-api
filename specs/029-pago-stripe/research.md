@@ -38,6 +38,13 @@ El flujo funcionó de punta a punta: sesión creada y reutilizada, pago, webhook
 
 **No confirmado**: el tipo exacto del evento y sus campos tal como llegaron (no se leyeron; se infiere `checkout.session.completed` con `payment_status=paid`), el HTTP devuelto a Stripe (se infiere 200), los métodos ofrecidos en la página, OXXO, la expiración, el pago fallido y la reentrega del mismo evento.
 
+## Idioma de Checkout (2026-12-04)
+La página salía en inglés: no se enviaba `locale`. [Referencia vigente](https://docs.stripe.com/api/checkout/sessions/create) (ejemplo con `Stripe-Version: 2026-11-18.endive`, la versión actual según [versioning](https://docs.stripe.com/api/versioning)): «The IETF language tag of the locale Checkout is displayed in. If blank or `auto`, the browser's locale is used.» Admite `auto`, `bg`, `cs`, `da`, `de`, `el`, `en`, `en-GB`, `es`, `es-419`, `et`, `fi`, `fil`, `fr`, `fr-CA`, `hr`, `hu`, `id`, `it`, `ja`, `ko`, `lt`, `lv`, `ms`, `mt`, `nb`, `nl`, `pl`, `pt`, `pt-BR`, `ro`, `ru`, `sk`, `sl`, `sv`, `th`, `tr`, `vi`, `zh`, `zh-HK`, `zh-TW`; sin marca de obsoleto ni restricción por versión o `ui_mode`. Se envía como campo de formulario `locale`. En el [changelog](https://docs.stripe.com/changelog) ningún título desde `2026-09-30.endive` menciona `locale` (no se abrió cada entrada).
+
+Valor por omisión `es-419`: la tienda es de México y solo en español; `es` es el de España y `auto` dejaría la página en el idioma del navegador.
+
+**Sin verificar**: la versión por omisión de la cuenta no se leyó. Se infiere que es `2026-09-30.endive` o posterior porque rechazó `payment_method_types`; sin `Stripe-Version` (T027) rige esa.
+
 ## Sin verificar (probar con cuenta de prueba, T003)
 - Que el `completed` de OXXO traiga exactamente `payment_status=unpaid` y `status=complete` (se infiere de las definiciones; la página de OXXO no lo dice).
 - Campos tal como llegan en el evento: `amount_total`, `currency` (minúsculas), `client_reference_id`, `payment_intent`. El pago con tarjeta se procesó bien, pero el cuerpo del evento no se inspeccionó.
