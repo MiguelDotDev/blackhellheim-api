@@ -114,6 +114,10 @@
 
 - [X] T048 [BE] Corregir en `AGENTS.md` el comando de migraciones (`-s src/Api` falla porque la API no referencia `Microsoft.EntityFrameworkCore.Design`); verificado con `-s src/Infraestructura` generando una migración de prueba y borrándola.
 
+## Fase 9: reintentos transitorios (2026-12-04)
+
+- [X] T049 [BE] Hallazgo en producción (error 40613, base serverless pausada): `EnableRetryOnFailure` en `AgregarPersistencia`, `RepositorioMockups.CompletarAsync` dentro de la estrategia de ejecución y pruebas en `ReintentosPruebas` contra SQL Server real. Decisión en `investigacion.md`.
+
 ## Dependencias
 
 - Fase 1 → Fase 2 → US1 → US2 (reutiliza la migración) → US3 → US4 (necesita la persistencia registrada de US3).
