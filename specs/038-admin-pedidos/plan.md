@@ -14,7 +14,7 @@ I, II, III, IV, V, VII, VIII, IX y XI cumplen. VI: entregar no escribe outbox (n
 | Dominio | Ninguno: `Pedido.Entregar` ya existe. |
 | Aplicación | `Pedidos/AdminPedidos.cs`: DTOs, consultas (listar, detalle, ventas), comando entregar, validador. El conjunto de estados «compra» se define una sola vez y lo usan filtro y resumen. `IRepositorioPedidos` suma listado de administración y totales agrupados por (código, estado). Reutiliza `CalculoPedido.ADtoAsync` para líneas y domicilio y `IRepositorioCodigosCreadora` para los nombres. |
 | Infraestructura | Consultas en `RepositorioPedidos`; método sin paginar para los códigos en `RepositorioCodigosCreadora`. |
-| Api | `Endpoints/PedidosAdminEndpoints.cs` (grupos `/admin/pedidos` y `/admin/ventas` con `RequireRole(Roles.Administrador)`), registro en `RegistroPedidos` y `Program.cs`; enum de `estado` en el documento publicado (DTOs nuevos y parámetro de consulta). |
+| Api | `Endpoints/PedidosAdminEndpoints.cs` (grupo `/admin` con `RequireRole(Roles.Administrador)`); corrección del transformador OpenAPI, que ponía el patrón del código de tienda a todo parámetro `codigo`, registro en `RegistroPedidos` y `Program.cs`; enum de `estado` en el documento publicado (DTOs nuevos y parámetro de consulta). |
 
 ## Riesgos
 | # | Riesgo | Mitigación |

@@ -1,5 +1,4 @@
 openapi: 3.1.1
-x-pendiente: true
 info:
   title: BlackHellHeim API — administración de pedidos y ventas
   version: 0.11.0

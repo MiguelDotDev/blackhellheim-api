@@ -1,6 +1,6 @@
 # Especificación 038: Panel de pedidos y ventas por código de creadora (parte API)
 
-**Historia**: HU-38 (Sprint 9) · **Repos**: api + web (aquí solo la API) · **Creada**: 2026-12-04 · **Estado**: Borrador, pendiente de aprobación (decisiones A1–A7 de [research.md](research.md))
+**Historia**: HU-38 (Sprint 9) · **Repos**: api + web (aquí solo la API) · **Creada**: 2026-12-04 · **Estado**: Aprobada (A1–A7 de [research.md](research.md), 2026-12-04) e implementada
 
 **Entrada**: «Como administradora, quiero ver los pedidos y, por cada código de creadora, cuántas ventas tiene y la lista paginada de sus compras. Criterio: el panel muestra el total de ventas (pedidos entregados) por código y una lista paginada de las compras con ese código; los pedidos se filtran por estado y la administradora puede marcar uno como entregado.»
 

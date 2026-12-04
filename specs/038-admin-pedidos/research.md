@@ -17,7 +17,7 @@
 | Parámetro no convertible (`pagina=x`, `soloCompras=x`) | `400` sin cuerpo | Límite conocido del enlazador (HU-34). |
 | Atajo para llegar a `Enviado` | Ninguno | Las pruebas usan `MarcarPagado`, `IniciarProduccion` y `Enviar`. |
 
-## Decisiones que necesitan aprobación
+## Decisiones aprobadas (2026-12-04)
 | # | Pregunta | Propuesta | Alternativa y efecto |
 |---|---|---|---|
 | A1 | ¿«Venta» = solo `Entregado`, con importe `totalMxn` (con envío)? | Sí | Sin envío: sumar `subtotalMxn`. Otro estado: enmendar la constitución IX. |

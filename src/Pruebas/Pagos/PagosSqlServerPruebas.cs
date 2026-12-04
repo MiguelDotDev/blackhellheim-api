@@ -190,6 +190,8 @@ public class PagosSqlServerPruebas(ContenedorSqlServer sql)
         public Task<Pedido?> ObtenerPorIdAsync(Guid p, CancellationToken c) => real.ObtenerPorIdAsync(p, c);
         public Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarAsync(Guid u, int n, int t, CancellationToken c) => real.ListarAsync(u, n, t, c);
         public Task<Pedido?> ObtenerPorClaveAsync(Guid u, string k, CancellationToken c) => real.ObtenerPorClaveAsync(u, k, c);
+        public Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarTodosAsync(IReadOnlyCollection<EstadoPedido>? e, string? k, int n, int t, CancellationToken c) => real.ListarTodosAsync(e, k, n, t, c);
+        public Task<IReadOnlyList<TotalPedidos>> TotalizarAsync(CancellationToken c) => real.TotalizarAsync(c);
         public Task<bool> CrearAsync(Pedido p, MensajeSalida m, CancellationToken c) => real.CrearAsync(p, m, c);
 
         public async Task<bool> GuardarAsync(Pedido p, MensajeSalida? m, CancellationToken c)

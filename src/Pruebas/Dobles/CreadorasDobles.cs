@@ -30,6 +30,9 @@ public sealed class RepositorioCodigosEnMemoria : IRepositorioCodigosCreadora
         return Task.FromResult(true);
     }
 
+    public Task<IReadOnlyList<CodigoCreadora>> ListarTodosAsync(CancellationToken cancelacion) =>
+        Task.FromResult<IReadOnlyList<CodigoCreadora>>([.. Codigos.OrderBy(c => c.Codigo, StringComparer.Ordinal)]);
+
     public Task<(IReadOnlyList<CodigoCreadora> Codigos, int Total)> ListarAsync(int pagina, int tamano, CancellationToken cancelacion)
     {
         IReadOnlyList<CodigoCreadora> lista = [.. Codigos.OrderByDescending(c => c.CreadoUtc).ThenBy(c => c.Codigo, StringComparer.Ordinal)

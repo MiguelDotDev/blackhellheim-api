@@ -18,11 +18,21 @@ public sealed class RepositorioPedidosEnMemoria : IRepositorioPedidos
     public Task<Pedido?> ObtenerAsync(Guid usuarioId, Guid pedidoId, CancellationToken cancelacion) =>
         Task.FromResult(Pedidos.FirstOrDefault(p => p.Id == pedidoId && p.UsuarioId == usuarioId));
 
-    public Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarAsync(Guid usuarioId, int pagina, int tamano, CancellationToken cancelacion)
+    public Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarAsync(Guid usuarioId, int pagina, int tamano, CancellationToken cancelacion) =>
+        Paginar(Pedidos.Where(p => p.UsuarioId == usuarioId), pagina, tamano);
+
+    public Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarTodosAsync(IReadOnlyCollection<EstadoPedido>? estados, string? codigo, int pagina, int tamano, CancellationToken cancelacion) =>
+        Paginar(Pedidos.Where(p => (estados is null || estados.Contains(p.Estado)) && (codigo is null || p.CodigoCreadora == codigo)), pagina, tamano);
+
+    public Task<IReadOnlyList<TotalPedidos>> TotalizarAsync(CancellationToken cancelacion) =>
+        Task.FromResult<IReadOnlyList<TotalPedidos>>([.. Pedidos.GroupBy(p => (p.CodigoCreadora, p.Estado))
+            .Select(g => new TotalPedidos(g.Key.CodigoCreadora, g.Key.Estado, g.Count(), g.Sum(p => p.TotalMxn)))]);
+
+    private static Task<(IReadOnlyList<Pedido> Pedidos, int Total)> Paginar(IEnumerable<Pedido> consulta, int pagina, int tamano)
     {
-        var propios = Pedidos.Where(p => p.UsuarioId == usuarioId).OrderByDescending(p => p.CreadoUtc).ThenByDescending(p => p.Id).ToList();
-        IReadOnlyList<Pedido> lista = [.. propios.Skip((int)Math.Min((long)(pagina - 1) * tamano, propios.Count)).Take(tamano)];
-        return Task.FromResult((lista, propios.Count));
+        var todos = consulta.OrderByDescending(p => p.CreadoUtc).ThenByDescending(p => p.Id).ToList();
+        IReadOnlyList<Pedido> lista = [.. todos.Skip((int)Math.Min((long)(pagina - 1) * tamano, todos.Count)).Take(tamano)];
+        return Task.FromResult((lista, todos.Count));
     }
 
     public Task<Pedido?> ObtenerPorIdAsync(Guid pedidoId, CancellationToken cancelacion) => Task.FromResult(Pedidos.FirstOrDefault(p => p.Id == pedidoId));
