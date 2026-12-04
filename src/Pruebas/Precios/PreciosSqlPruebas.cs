@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -14,6 +15,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace BlackHellHeim.Pruebas.Precios;
@@ -76,6 +78,44 @@ public class PreciosSqlPruebas(ContenedorSqlServer sql)
         Assert.All(resultados, r => Assert.Equal(18.5m, r!.Valor));
         Assert.Equal(1, await sql.ConsultarEscalarAsync<int>(cadena, "SELECT COUNT(*) FROM dbo.TiposCambioDiarios"));
     }
+
+    [Fact]
+    public async Task GuardarElMismoDiaALaVezNoFallaNiRegistraErrores()
+    {
+        var cadena = await BaseMigradaAsync();
+        var errores = new ConcurrentQueue<string>();
+
+        var guardados = await Task.WhenAll(Enumerable.Range(0, 20).Select(i => Task.Run(async () =>
+        {
+            await using var c = ConErrores(cadena, errores);
+            return await new RepositorioPrecios(c).GuardarTipoCambioAsync(TipoCambioDiario.Crear(Hoy, 18.5525m, "a", DateTimeOffset.UtcNow), default);
+        })));
+
+        Assert.Single(guardados, g => g);
+        Assert.Empty(errores);
+        Assert.Equal(18.5525m, await sql.ConsultarEscalarAsync<decimal>(cadena, "SELECT Valor FROM dbo.TiposCambioDiarios"));
+    }
+
+    // El patrón visto en producción: hoy aún sin publicar, el proveedor repite la fecha de ayer ya guardada.
+    [Fact]
+    public async Task UnaFechaAnteriorYaGuardadaSeReleeSinRegistrarErrores()
+    {
+        var cadena = await BaseMigradaAsync();
+        var errores = new ConcurrentQueue<string>();
+        var reloj = new RelojFijo(new DateTimeOffset(2026, 11, 12, 15, 0, 0, TimeSpan.Zero));
+        var proveedor = new ProveedorTipoCambioFalso { Tasa = new TasaProveedor(Hoy, 18.5m) };
+        await using var c = ConErrores(cadena, errores);
+        var servicio = new ServicioTipoCambio(proveedor, new RepositorioPrecios(c), reloj, new AdvertenciasFalsas());
+
+        await servicio.ObtenerDelDiaAsync(default);
+        var segunda = await servicio.ObtenerDelDiaAsync(default);
+
+        Assert.Equal((18.5m, Hoy, true), (segunda!.Valor, segunda.Fecha, segunda.EsReserva));
+        Assert.Empty(errores);
+    }
+
+    private static ContextoBlackHellHeim ConErrores(string cadena, ConcurrentQueue<string> errores) =>
+        new(new DbContextOptionsBuilder<ContextoBlackHellHeim>().UseSqlServer(cadena).LogTo(errores.Enqueue, LogLevel.Error).Options);
 
     private async Task<(IAsyncDisposable Fabrica, HttpClient Cliente, ProveedorTipoCambioFalso Proveedor, Guid Variante)> PrepararAsync(string? rol = "Administrador")
     {

@@ -21,4 +21,7 @@ Etiquetas: [BE] [DB] [MANUAL]. Pruebas primero.
 - [x] T011 [BE] Verificar CE-002 con una propiedad aleatoria (1000 entradas) y que `build`/`test` están en verde.
 - [x] T012 [BE] Backlog = Hecha; commit `HU-20: motor de precios`.
 
+## Fase 6: correcciones (2026-12-04)
+- [x] T013 [BE] Hallazgo en producción: `DbUpdateException` por `IX_TiposCambioDiarios_Fecha`. El duplicado ya se atrapaba, pero EF lo registraba como error antes; ocurre con peticiones simultáneas y también en secuencia cuando el proveedor repite una fecha anterior ya guardada. Pruebas contra SQL Server real (fallaban primero) e inserción condicional (`UPDLOCK, HOLDLOCK`) en `RepositorioPrecios`; si la fecha existe, se relee. Sin cambios de cálculo ni de frecuencia de consulta.
+
 **Trazabilidad**: RF-001/002→T004-5; RF-003→T006,T008; RF-004→T007; RF-005→T006; RF-006→T009-10; RF-007→T010; RF-008→todas; CE-001→T004; CE-002→T011; CE-003→T006-7.
