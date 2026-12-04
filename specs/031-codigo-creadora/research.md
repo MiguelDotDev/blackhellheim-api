@@ -18,7 +18,7 @@
 | Duplicado en alta | `409` `codigo_creadora_duplicado` con `errores.codigo` | La web muestra el error junto al campo. |
 | Dependencias | Ninguna nueva | Principio IV. |
 
-## Decisiones a aprobar
+## Decisiones aprobadas (2026-12-03)
 | # | Pregunta | Propuesta | Alternativa y efecto |
 |---|---|---|---|
 | A1 | ¿Desactivar códigos desde el panel? | No; SQL `[MANUAL]` | `PATCH /admin/codigos-creadora/{codigo}`: una tarea más aquí y otra en la web. |

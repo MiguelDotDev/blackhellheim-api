@@ -1,6 +1,6 @@
 # Especificación 031: Código de creadora (parte API)
 
-**Historia**: HU-31 (Sprint 9) · **Repos**: api + web · **Componente**: BE, DB · **Estado**: Borrador, pendiente de aprobación · **Creada**: 2026-12-03
+**Historia**: HU-31 (Sprint 9) · **Repos**: api + web · **Componente**: BE, DB · **Estado**: Implementada (parte API); A1–A6 aprobadas el 2026-12-03 · **Creada**: 2026-12-03
 
 **Entrada**: «Como administradora, quiero crear códigos de creadora y que la cliente los escriba en el checkout, para saber cuántas ventas trae cada una. Criterio: el código se valida al aplicarlo y el pedido lo guarda; no cambia el precio ni genera comisión.»
 
@@ -65,5 +65,5 @@ Se mantiene la regla actual del repositorio: la resolución del catálogo ocurre
 ## Fuera de alcance
 Editar, borrar o activar/desactivar por API; conteo y listado de ventas por código (HU-38; constitución IX: solo cuenta `Entregado`); descuentos y comisiones; guardar el código en el carrito; cambiar el código de un pedido ya creado; mostrarlo en el historial resumido.
 
-## Pendiente de aprobación
-Ver la tabla «Decisiones a aprobar» de [research.md](research.md).
+## Decisiones aprobadas
+A1–A6 de [research.md](research.md), aprobadas tal como se propusieron.

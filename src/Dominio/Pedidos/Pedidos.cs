@@ -55,16 +55,18 @@ public sealed class Pedido
     public DateTimeOffset CreadoUtc { get; private set; }
     public DateTimeOffset? PagadoUtc { get; private set; }
     public DateTimeOffset ActualizadoUtc { get; private set; }
+    /// <summary>Código de creadora normalizado (HU-31); se fija al crear y no participa en los montos.</summary>
+    public string? CodigoCreadora { get; private set; }
     public IReadOnlyList<LineaPedido> Lineas => _lineas;
 
-    public static Pedido Crear(Guid usuarioId, string clave, string huella, IReadOnlyList<LineaNuevaPedido> lineas, EnvioPedido envio, DomicilioPedido domicilio, DateTimeOffset ahora)
+    public static Pedido Crear(Guid usuarioId, string clave, string huella, IReadOnlyList<LineaNuevaPedido> lineas, EnvioPedido envio, DomicilioPedido domicilio, DateTimeOffset ahora, string? codigoCreadora = null)
     {
         ValidarLineas(lineas);
         var p = new Pedido
         {
             Id = Guid.NewGuid(), UsuarioId = usuarioId, Estado = EstadoPedido.PendientePago, ClaveIdempotencia = clave, HuellaCuerpo = huella,
             DestinatarioNombre = domicilio.Destinatario, Telefono = domicilio.Telefono, Calle = domicilio.Calle, Ciudad = domicilio.Ciudad,
-            EstadoDomicilio = domicilio.Estado, CodigoPostal = domicilio.CodigoPostal, CreadoUtc = ahora
+            EstadoDomicilio = domicilio.Estado, CodigoPostal = domicilio.CodigoPostal, CreadoUtc = ahora, CodigoCreadora = codigoCreadora
         };
         p._lineas.AddRange(lineas.Select(l => LineaPedido.Crear(p.Id, l)));
         p.AplicarMontos(envio, ahora);

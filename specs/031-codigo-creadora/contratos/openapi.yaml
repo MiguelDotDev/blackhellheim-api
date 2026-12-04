@@ -1,11 +1,10 @@
 openapi: 3.1.1
-x-pendiente: true
 info:
   title: BlackHellHeim API — códigos de creadora
   version: 0.10.0
   description: >
-    Rutas nuevas de la historia 031. Los cambios a POST /pedidos y PedidoDto están en cambios-028.md y se
-    aplican al contrato 028 junto con el código.
+    Rutas nuevas de la historia 031. Los cambios a POST /pedidos y PedidoDto (resumidos en cambios-028.md)
+    ya están en el contrato 028.
 paths:
   /codigos-creadora/validar:
     post:

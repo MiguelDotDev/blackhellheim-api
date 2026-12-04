@@ -17,6 +17,7 @@ public enum TipoError
     ProveedorTiempoAgotado,
     ArchivoNoSoportado,
     ArchivoDemasiadoGrande,
+    DemasiadasSolicitudes,
     Inesperado
 }
 
@@ -35,7 +36,7 @@ public sealed record ErrorUniforme(
     IReadOnlyDictionary<string, string[]>? Campos,
     string IdCorrelacion)
 {
-    /// <summary>Segundos sugeridos para reintentar; solo en saturación del proveedor.</summary>
+    /// <summary>Segundos sugeridos para reintentar; en saturación del proveedor o límite de solicitudes.</summary>
     public int? ReintentarEnSegundos { get; init; }
 
     public static ErrorUniforme NoEncontrado(string mensaje, string idCorrelacion) =>
@@ -90,6 +91,10 @@ public sealed record ErrorUniforme(
     public static ErrorUniforme Bloqueado(string idCorrelacion) =>
         new(TipoError.Bloqueado, "cuenta_bloqueada",
             "La cuenta está bloqueada temporalmente por demasiados intentos. Intenta más tarde.", null, idCorrelacion);
+
+    public static ErrorUniforme DemasiadasSolicitudes(int segundos, string idCorrelacion) =>
+        new(TipoError.DemasiadasSolicitudes, "demasiadas_solicitudes", "Demasiados intentos. Espera un momento y vuelve a intentarlo.", null, idCorrelacion)
+        { ReintentarEnSegundos = segundos };
 
     public static ErrorUniforme Inesperado(string idCorrelacion) =>
         new(TipoError.Inesperado, "error_inesperado",

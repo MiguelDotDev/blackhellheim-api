@@ -86,7 +86,7 @@ public class ContextoBlackHellHeimPruebas(ContenedorSqlServer sql)
         var aplicadas = await sql.ConsultarEscalarAsync<string>(cadena,
             "SELECT STRING_AGG(MigrationId, '|') FROM dbo.__EFMigrationsHistory");
         var ids = aplicadas.Split('|').Order().ToArray();
-        Assert.Equal(10, ids.Length);
+        Assert.Equal(11, ids.Length);
         Assert.EndsWith("_MigracionInicial", ids[0]);
         Assert.EndsWith("_AgregarIdentidad", ids[1]);
         Assert.EndsWith("_AgregarDominioDisenos", ids[2]);
@@ -97,6 +97,7 @@ public class ContextoBlackHellHeimPruebas(ContenedorSqlServer sql)
         Assert.EndsWith("_AgregarPedidos", ids[7]);
         Assert.EndsWith("_AgregarIntentosPago", ids[8]);
         Assert.EndsWith("_AgregarBorradoresPedido", ids[9]);
+        Assert.EndsWith("_AgregarCodigosCreadora", ids[10]);
 
         await contexto.GetInfrastructure().GetRequiredService<IMigrator>().MigrateAsync("0");
         Assert.Equal(0, await sql.ConsultarEscalarAsync<int>(cadena, "SELECT COUNT(*) FROM dbo.__EFMigrationsHistory"));

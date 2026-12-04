@@ -29,6 +29,7 @@ builder.Services.AgregarMockups(builder.Configuration);
 builder.Services.AgregarCarritos(builder.Configuration);
 builder.Services.AgregarEnvios(builder.Configuration);
 builder.Services.AgregarPedidos();
+builder.Services.AgregarCreadoras();
 builder.Services.AgregarPagos(builder.Configuration);
 builder.Services.AgregarSalida(builder.Configuration);
 builder.Services.AddHostedService<SembradoAdministrador>();
@@ -63,6 +64,7 @@ app.UseMiddleware<MiddlewareCorrelacionYErrores>();
 app.UseExceptionHandler();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter(); // después de la sesión: el límite es por usuaria y un 401 no consume intentos
 
 app.MapOpenApi("/openapi/{documentName}.json");
 app.MapScalarApiReference(opciones => opciones
@@ -82,6 +84,7 @@ app.MapearCatalogo();
 app.MapearCarrito();
 app.MapearEnvios();
 app.MapearPedidos();
+app.MapearCodigosCreadora();
 app.MapearPagos();
 app.MapearWebhooks();
 app.MapearMockupsAdmin();

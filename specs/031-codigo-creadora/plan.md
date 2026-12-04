@@ -37,4 +37,4 @@ I, II, III, IV, VIII y XI cumplen. V: el código no entra en el cálculo. VI: se
 | HTTP con dobles | Alta, lista y validación: `200/201/400/401/403/409/429`; rol `Cliente` → `403`; inexistente e inactivo dan respuesta idéntica salvo correlación; la validación no devuelve `nombreCreadora`; `GET /pedidos/{id}` con y sin código; ajeno → `404`; el límite es por usuaria. |
 | SQL Server real | Migración sobre una base con pedidos previos (quedan en `NULL` y se leen); contador de migraciones 11; alta simultánea del mismo código (una `201`, resto `409`); unicidad sin distinguir mayúsculas; FK; caso 10 de idempotencia; carga del outbox sin cambios. |
 | Contrato | El documento publicado coincide con 028 modificado y 031; todas las operaciones nuevas exigen bearer; sin `x-pendiente`. |
-| Regresión | Las pruebas actuales de pedidos, pagos, historial y borrador pasan sin cambiar sus aserciones; reintento de un pedido previo sin código → `200`. |
+| Regresión | Las pruebas anteriores de pedidos, pagos, historial y borrador pasan; la única aserción cambiada es la lista de campos del detalle (`codigoCreadora`, A5); reintento de un pedido previo sin código → `200`. |

@@ -1,4 +1,4 @@
-# Cambios al contrato 028 (se aplican en la tarea T008, junto con el código)
+# Cambios al contrato 028 (aplicados en T008, junto con el código)
 
 ## `CrearPedidoSolicitud` (`POST /pedidos`): propiedad nueva, opcional
 ```yaml
