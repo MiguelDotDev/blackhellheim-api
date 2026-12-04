@@ -1,3 +1,4 @@
+using BlackHellHeim.Dominio.Creadoras;
 using BlackHellHeim.Dominio.Disenos;
 using BlackHellHeim.Dominio.Pedidos;
 using BlackHellHeim.Infraestructura.Identidad;
@@ -32,6 +33,9 @@ public sealed class PedidoConfiguracion : IEntityTypeConfiguration<Pedido>
         c.Property(x => x.CodigoPostal).IsRequired().HasColumnType("char(5)");
         c.HasIndex(x => new { x.UsuarioId, x.ClaveIdempotencia }).IsUnique();
         c.HasIndex(x => new { x.UsuarioId, x.CreadoUtc });
+        c.Property(x => x.CodigoCreadora).HasMaxLength(CodigoCreadora.MaxCodigo).IsUnicode(false);
+        c.HasOne<CodigoCreadora>().WithMany().HasForeignKey(x => x.CodigoCreadora).OnDelete(DeleteBehavior.Restrict);
+        c.HasIndex(x => x.CodigoCreadora);
         c.HasMany(x => x.Lineas).WithOne().HasForeignKey(l => l.PedidoId).OnDelete(DeleteBehavior.Cascade);
         c.Navigation(x => x.Lineas).UsePropertyAccessMode(PropertyAccessMode.Field);
     }

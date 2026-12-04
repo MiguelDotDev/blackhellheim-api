@@ -117,6 +117,34 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("BlackHellHeim.Dominio.Creadoras.CodigoCreadora", b =>
+                {
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<bool>("Activo")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("CreadoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("NombreCreadora")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.HasKey("Codigo");
+
+                    b.HasIndex("CreadoUtc");
+
+                    b.ToTable("CodigosCreadora", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_CodigosCreadora_Codigo", "LEN([Codigo]) >= 4");
+                        });
+                });
+
             modelBuilder.Entity("BlackHellHeim.Dominio.Disenos.ArchivoArte", b =>
                 {
                     b.Property<Guid>("Id")
@@ -586,6 +614,11 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                         .IsUnicode(false)
                         .HasColumnType("varchar(64)");
 
+                    b.Property<string>("CodigoCreadora")
+                        .HasMaxLength(20)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<string>("CodigoPostal")
                         .IsRequired()
                         .HasColumnType("char(5)");
@@ -654,6 +687,8 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                         .HasColumnType("uniqueidentifier");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CodigoCreadora");
 
                     b.HasIndex("UsuarioId", "ClaveIdempotencia")
                         .IsUnique();
@@ -1195,6 +1230,11 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
 
             modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.Pedido", b =>
                 {
+                    b.HasOne("BlackHellHeim.Dominio.Creadoras.CodigoCreadora", null)
+                        .WithMany()
+                        .HasForeignKey("CodigoCreadora")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("BlackHellHeim.Infraestructura.Identidad.Usuario", null)
                         .WithMany()
                         .HasForeignKey("UsuarioId")

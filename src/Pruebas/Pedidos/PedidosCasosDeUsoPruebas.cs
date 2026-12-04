@@ -25,7 +25,9 @@ public class PedidosCasosDeUsoPruebas
 
     private ManejadorCotizarEnvio Cotizador() => new(_catalogo, _proveedor, _precios, _cache, new OpcionesEnvio(), _contexto);
 
-    private ManejadorCrearPedido Crear() => new(_pedidos, _catalogo, _precios, Cotizador(), new OpcionesCarrito(), TimeProvider.System, _contexto);
+    private readonly RepositorioCodigosEnMemoria _codigos = new();
+
+    private ManejadorCrearPedido Crear() => new(_pedidos, _catalogo, _precios, Cotizador(), _codigos, new OpcionesCarrito(), TimeProvider.System, _contexto);
 
     private ManejadorObtenerPedido Obtener() => new(_pedidos, _catalogo, _contexto);
 
@@ -122,6 +124,20 @@ public class PedidosCasosDeUsoPruebas
         Assert.True(_catalogo.Carritos.ContainsKey(Usuaria));
     }
 
+    /// <summary>HU-31 (T002): huella literal de un pedido sin código, fijada con el código anterior a esa historia. Si cambia, los reintentos en vuelo darían 409.</summary>
+    [Fact]
+    public async Task LaHuellaDeUnPedidoSinCodigoEsLaDeSiempre()
+    {
+        var d = _catalogo.AgregarDiseno("calavera");
+        var v = new RepositorioCarritosEnMemoria.VarianteFalsa(Guid.Parse("11111111-1111-1111-1111-111111111111"), "Black", "M", 10m, true);
+        _catalogo.Variantes[v.Id] = v;
+        _catalogo.Relacionar(d, v);
+
+        await Crear().Handle(Pedir("k1", "STANDARD", Dom(), L(d.Slug, v.Id, 2)), default);
+
+        Assert.Equal("0a63ae86d7f43f62ebbf64e39510ff488e526b1bcbb06e441a5fa7e1e28fc800", _pedidos.Pedidos[0].HuellaCuerpo);
+    }
+
     // --- Idempotencia ---
     [Fact]
     public async Task LaRepeticionConLaMismaClaveYCuerpoDevuelveElMismoPedidoSinCrearOtro()
@@ -196,6 +212,124 @@ public class PedidosCasosDeUsoPruebas
         Assert.Equal(original.Valor!.Pedido.Id, r.Valor.Pedido.Id);
         Assert.Single(_pedidos.Pedidos);
         Assert.Empty(_pedidos.Mensajes); // el mensaje de la perdedora no se escribe
+    }
+
+    // --- Código de creadora (HU-31) ---
+    private CrearPedidoComando ConCodigo(string? codigo, string clave = "k1", string metodo = "STANDARD")
+    {
+        var (d, v) = _paraCodigo ??= Par("calavera");
+        return new(Usuaria, clave, new CrearPedidoSolicitud { Domicilio = Dom(), Lineas = [L(d.Slug, v.Id, 2)], MetodoEnvioId = metodo, CodigoCreadora = codigo });
+    }
+
+    private (RepositorioCarritosEnMemoria.DisenoFalso D, RepositorioCarritosEnMemoria.VarianteFalsa V)? _paraCodigo;
+
+    [Fact]
+    public async Task ElPedidoGuardaElCodigoNormalizadoSinCambiarNingunMonto()
+    {
+        _codigos.Agregar("ANA10");
+
+        var sin = (await Crear().Handle(ConCodigo(null, "sin"), default)).Valor!.Pedido;
+        var con = (await Crear().Handle(ConCodigo(" ana10 ", "con"), default)).Valor!.Pedido;
+
+        Assert.Null(sin.CodigoCreadora);
+        Assert.Equal("ANA10", con.CodigoCreadora);
+        Assert.Equal("ANA10", _pedidos.Pedidos[1].CodigoCreadora);
+        Assert.Equal((sin.SubtotalMxn, sin.EnvioMxn, sin.TotalMxn, sin.Lineas[0].PrecioUnitarioMxn), (con.SubtotalMxn, con.EnvioMxn, con.TotalMxn, con.Lineas[0].PrecioUnitarioMxn));
+        Assert.Equal(["pedidoId", "usuarioId"], JsonDocument.Parse(_pedidos.Mensajes[1].Carga).RootElement.EnumerateObject().Select(x => x.Name));
+    }
+
+    [Theory]
+    [InlineData("ANA10", "ANA10", true)] // caso 1
+    [InlineData("ANA10", " ana10 ", true)] // 2
+    [InlineData("ANA10", "LUZ20", false)] // 3
+    [InlineData("ANA10", "NADA1", false)] // 4
+    [InlineData("ANA10", null, false)] // 5
+    [InlineData(null, "ANA10", false)] // 6
+    [InlineData(null, "", true)] // 7
+    [InlineData(null, "   ", true)]
+    [InlineData("", null, true)]
+    public async Task ElCodigoFormaParteDeLaHuellaDeIdempotencia(string? primero, string? segundo, bool mismoPedido)
+    {
+        _codigos.Agregar("ANA10");
+        _codigos.Agregar("LUZ20");
+        var a = await Crear().Handle(ConCodigo(primero), default);
+        Assert.True(a.Valor!.Creado);
+
+        var b = await Crear().Handle(ConCodigo(segundo), default);
+
+        if (mismoPedido) Assert.Equal((false, a.Valor.Pedido.Id), (b.Valor!.Creado, b.Valor.Pedido.Id));
+        else Assert.Equal(TipoError.Conflicto, Falla(b).Tipo);
+        Assert.Single(_pedidos.Pedidos);
+    }
+
+    [Fact]
+    public async Task RepetirTrasDesactivarElCodigoDevuelveElPedidoSinVolverAConsultarlo() // caso 8
+    {
+        _codigos.Agregar("ANA10");
+        await Crear().Handle(ConCodigo("ANA10"), default);
+        _codigos.Inactivos.Add("ANA10");
+        var consultas = _codigos.Consultas;
+
+        var r = await Crear().Handle(ConCodigo("ANA10"), default);
+
+        Assert.Equal((false, "ANA10"), (r.Valor!.Creado, r.Valor.Pedido.CodigoCreadora));
+        Assert.Equal(consultas, _codigos.Consultas);
+    }
+
+    [Theory]
+    [InlineData("NADA1")]
+    [InlineData("BAJA1")]
+    public async Task UnCodigoNoDisponibleNoCreaNadaYLaClaveSeReutiliza(string codigo) // caso 9
+    {
+        _codigos.Agregar("BAJA1");
+        _codigos.Inactivos.Add("BAJA1");
+        var cmd = ConCodigo(codigo);
+        var carrito = await _catalogo.ObtenerOCrearAsync(Usuaria, default);
+        await _catalogo.GuardarAsync(carrito, default);
+
+        var error = Falla(await Crear().Handle(cmd, default));
+
+        Assert.Equal(TipoError.Validacion, error.Tipo);
+        Assert.Equal(["Ese código no está disponible."], error.Campos!["codigoCreadora"]);
+        Assert.Empty(_pedidos.Pedidos);
+        Assert.Empty(_pedidos.Mensajes);
+        Assert.True(_catalogo.Carritos.ContainsKey(Usuaria));
+        Assert.True((await Crear().Handle(ConCodigo(null), default)).Valor!.Creado);
+    }
+
+    [Fact]
+    public async Task ConUnMetodoDeEnvioInvalidoNoSeRevelaSiElCodigoExiste()
+    {
+        var error = Falla(await Crear().Handle(ConCodigo("NADA1", metodo: "EXPRESS"), default));
+
+        Assert.Equal(["metodoEnvioId"], error.Campos!.Keys);
+        Assert.Equal(0, _codigos.Consultas);
+    }
+
+    [Fact]
+    public async Task RecalcularYPagarConservanElCodigoAunqueSeDesactive()
+    {
+        _codigos.Agregar("ANA10");
+        var id = (await Crear().Handle(ConCodigo("ANA10"), default)).Valor!.Pedido.Id;
+        _codigos.Inactivos.Add("ANA10");
+        _precios.TipoCambio = 21m;
+
+        var recalculado = (await Recalcular().Handle(new(id), default)).Valor!;
+        var pagado = (await Pagar().Handle(new(id, (long)(recalculado.TotalMxn * 100)), default)).Valor!.Pedido;
+
+        Assert.Equal(("ANA10", "ANA10", "Pagado"), (recalculado.CodigoCreadora, pagado.CodigoCreadora, pagado.Estado));
+    }
+
+    [Theory]
+    [InlineData("no")]
+    [InlineData("ANA 10")]
+    public void ElValidadorDelPedidoRechazaUnCodigoMalFormado(string codigo)
+    {
+        var s = new CrearPedidoSolicitud { Domicilio = Dom(), MetodoEnvioId = "S", Lineas = Valida().Lineas, CodigoCreadora = codigo };
+
+        var error = Assert.Single(Validar("k", s));
+
+        Assert.Equal(("codigoCreadora", "El código tiene de 4 a 20 letras o números."), (error.Campo, error.Mensaje));
     }
 
     // --- Validación ---
