@@ -11,13 +11,28 @@ public sealed class RepositorioPedidos(ContextoBlackHellHeim contexto) : IReposi
     public Task<Pedido?> ObtenerAsync(Guid usuarioId, Guid pedidoId, CancellationToken cancelacion) =>
         contexto.Pedidos.Include(p => p.Lineas).FirstOrDefaultAsync(p => p.Id == pedidoId && p.UsuarioId == usuarioId, cancelacion);
 
-    public async Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarAsync(Guid usuarioId, int pagina, int tamano, CancellationToken cancelacion)
+    public Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarAsync(Guid usuarioId, int pagina, int tamano, CancellationToken cancelacion) =>
+        PaginarAsync(contexto.Pedidos.AsNoTracking().Where(p => p.UsuarioId == usuarioId), pagina, tamano, cancelacion);
+
+    public Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarTodosAsync(IReadOnlyCollection<EstadoPedido>? estados, string? codigo, int pagina, int tamano, CancellationToken cancelacion)
     {
-        var propios = contexto.Pedidos.AsNoTracking().Where(p => p.UsuarioId == usuarioId);
-        var total = await propios.CountAsync(cancelacion);
+        // shortcut: sin índice por CreadoUtc para el listado general; añadirlo si los pedidos crecen.
+        var todos = contexto.Pedidos.AsNoTracking();
+        if (estados is not null) todos = todos.Where(p => estados.Contains(p.Estado));
+        if (codigo is not null) todos = todos.Where(p => p.CodigoCreadora == codigo);
+        return PaginarAsync(todos, pagina, tamano, cancelacion);
+    }
+
+    public async Task<IReadOnlyList<TotalPedidos>> TotalizarAsync(CancellationToken cancelacion) =>
+        await contexto.Pedidos.GroupBy(p => new { p.CodigoCreadora, p.Estado })
+            .Select(g => new TotalPedidos(g.Key.CodigoCreadora, g.Key.Estado, g.Count(), g.Sum(p => p.TotalMxn))).ToListAsync(cancelacion);
+
+    private static async Task<(IReadOnlyList<Pedido> Pedidos, int Total)> PaginarAsync(IQueryable<Pedido> consulta, int pagina, int tamano, CancellationToken cancelacion)
+    {
+        var total = await consulta.CountAsync(cancelacion);
         var salto = (long)(pagina - 1) * tamano; // en long: una página enorme no debe desbordar a un salto negativo
         if (salto >= total) return ([], total);
-        var lista = await propios.OrderByDescending(p => p.CreadoUtc).ThenByDescending(p => p.Id)
+        var lista = await consulta.OrderByDescending(p => p.CreadoUtc).ThenByDescending(p => p.Id)
             .Skip((int)salto).Take(tamano).Include(p => p.Lineas).ToListAsync(cancelacion);
         return (lista, total);
     }

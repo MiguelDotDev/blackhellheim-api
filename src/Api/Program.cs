@@ -46,7 +46,8 @@ builder.Services.AddOpenApi("v1", opciones =>
     // El estado del pedido viaja como texto; se declara su enum para que el cliente generado lo tipe.
     opciones.AddSchemaTransformer((esquema, contexto, _) =>
     {
-        if (contexto.JsonPropertyInfo is { Name: "estado" } p && (p.DeclaringType == typeof(PedidoDto) || p.DeclaringType == typeof(PedidoResumenDto)))
+        if (contexto.JsonPropertyInfo is { Name: "estado" } p && (p.DeclaringType == typeof(PedidoDto) || p.DeclaringType == typeof(PedidoResumenDto)
+            || p.DeclaringType == typeof(PedidoAdminDto) || p.DeclaringType == typeof(PedidoAdminResumenDto)))
             esquema.Enum = [.. Enum.GetNames<EstadoPedido>().Select(n => (System.Text.Json.Nodes.JsonNode)n)];
         return Task.CompletedTask;
     });
@@ -84,6 +85,7 @@ app.MapearCatalogo();
 app.MapearCarrito();
 app.MapearEnvios();
 app.MapearPedidos();
+app.MapearPedidosAdmin();
 app.MapearCodigosCreadora();
 app.MapearPagos();
 app.MapearWebhooks();

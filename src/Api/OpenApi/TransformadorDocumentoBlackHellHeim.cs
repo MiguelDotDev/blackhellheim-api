@@ -35,7 +35,7 @@ public sealed class TransformadorDocumentoBlackHellHeim : IOpenApiDocumentTransf
                 // El código de tienda siempre son tres letras mayúsculas (contrato de la historia 002b).
                 foreach (var parametro in operacion.Parameters ?? [])
                 {
-                    if (parametro is OpenApiParameter { Name: "codigo", Schema: OpenApiSchema esquemaCodigo })
+                    if (parametro is OpenApiParameter { Name: "codigo", In: ParameterLocation.Path, Schema: OpenApiSchema esquemaCodigo })
                     {
                         esquemaCodigo.Pattern = "^[A-Z]{3}$";
                     }
