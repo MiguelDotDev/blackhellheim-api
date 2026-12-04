@@ -1,6 +1,7 @@
 using BlackHellHeim.Dominio.Autenticacion;
 using BlackHellHeim.Dominio.Carritos;
 using BlackHellHeim.Dominio.Creadoras;
+using BlackHellHeim.Dominio.Deseos;
 using BlackHellHeim.Dominio.Disenos;
 using BlackHellHeim.Dominio.Mockups;
 using BlackHellHeim.Dominio.Pagos;
@@ -34,6 +35,8 @@ public class ContextoBlackHellHeim(DbContextOptions<ContextoBlackHellHeim> opcio
 
     public DbSet<Carrito> Carritos => Set<Carrito>();
     public DbSet<LineaCarrito> LineasCarrito => Set<LineaCarrito>();
+
+    public DbSet<Deseo> Deseos => Set<Deseo>();
 
     public DbSet<CodigoCreadora> CodigosCreadora => Set<CodigoCreadora>();
     public DbSet<Pedido> Pedidos => Set<Pedido>();
