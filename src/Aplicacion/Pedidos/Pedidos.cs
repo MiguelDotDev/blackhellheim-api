@@ -6,9 +6,11 @@ using BlackHellHeim.Aplicacion.Comun.CasosDeUso;
 using BlackHellHeim.Aplicacion.Comun.Correlacion;
 using BlackHellHeim.Aplicacion.Comun.Errores;
 using BlackHellHeim.Aplicacion.Comun.Validacion;
+using BlackHellHeim.Aplicacion.Creadoras;
 using BlackHellHeim.Aplicacion.Envios;
 using BlackHellHeim.Aplicacion.Pagos;
 using BlackHellHeim.Aplicacion.Precios;
+using BlackHellHeim.Dominio.Creadoras;
 using BlackHellHeim.Dominio.Disenos;
 using BlackHellHeim.Dominio.Pagos;
 using BlackHellHeim.Dominio.Pedidos;
@@ -26,13 +28,15 @@ public sealed class CrearPedidoSolicitud
     public DomicilioSolicitud Domicilio { get; init; } = new(null, null, null, null, null, null);
     public IReadOnlyList<LineaPedidoSolicitud>? Lineas { get; init; }
     public string? MetodoEnvioId { get; init; }
+    /// <summary>Opcional (HU-31); vacío es «sin código».</summary>
+    public string? CodigoCreadora { get; init; }
 }
 
 public sealed record LineaPedidoDto(string DisenoSlug, string DisenoNombre, Guid VarianteId, string Color, string Talla, int Cantidad, decimal PrecioUnitarioMxn);
 
 public sealed record PedidoDto(
     Guid Id, string Estado, IReadOnlyList<LineaPedidoDto> Lineas, decimal SubtotalMxn, decimal EnvioMxn, decimal TotalMxn,
-    DomicilioSolicitud Domicilio, string MetodoEnvioNombre, DateTimeOffset CreadoUtc, DateTimeOffset? PagadoUtc);
+    DomicilioSolicitud Domicilio, string MetodoEnvioNombre, DateTimeOffset CreadoUtc, DateTimeOffset? PagadoUtc, string? CodigoCreadora);
 
 /// <summary>Elemento del historial (HU-34): <c>Lineas</c> cuenta líneas y <c>Piezas</c> suma sus cantidades.</summary>
 public sealed record PedidoResumenDto(Guid Id, DateTimeOffset CreadoUtc, string Estado, decimal TotalMxn, int Lineas, int Piezas);
@@ -103,6 +107,9 @@ public sealed class ValidadorCrearPedido(OpcionesCarrito opciones) : IValidadorS
         var metodo = c.Solicitud.MetodoEnvioId;
         if (string.IsNullOrWhiteSpace(metodo)) errores.Add(new ErrorCampo("metodoEnvioId", "El método de envío es obligatorio."));
         else if (metodo.Length > 60) errores.Add(new ErrorCampo("metodoEnvioId", "El método de envío admite como máximo 60 caracteres."));
+
+        var codigo = c.Solicitud.CodigoCreadora;
+        if (!string.IsNullOrWhiteSpace(codigo) && CodigoCreadora.Normalizar(codigo) is null) errores.Add(new ErrorCampo("codigoCreadora", MensajesCodigoCreadora.Formato));
 
         var lineas = c.Solicitud.Lineas;
         if (lineas is null || lineas.Count == 0) errores.Add(new ErrorCampo("lineas", "Se necesita al menos una línea."));
@@ -193,7 +200,7 @@ internal static class CalculoPedido
             })],
             p.SubtotalMxn, p.EnvioMxn, p.TotalMxn,
             new DomicilioSolicitud(p.DestinatarioNombre, p.Telefono, p.Calle, p.Ciudad, p.EstadoDomicilio, p.CodigoPostal),
-            p.MetodoEnvioNombre, p.CreadoUtc, p.PagadoUtc);
+            p.MetodoEnvioNombre, p.CreadoUtc, p.PagadoUtc, p.CodigoCreadora);
     }
 
     public static string Carga(Pedido p) => JsonSerializer.Serialize(new { pedidoId = p.Id, usuarioId = p.UsuarioId });
@@ -201,7 +208,7 @@ internal static class CalculoPedido
 
 public sealed class ManejadorCrearPedido(
     IRepositorioPedidos pedidos, IRepositorioCarritos catalogo, ICalculadoraPrecios precios, ManejadorCotizarEnvio cotizador,
-    OpcionesCarrito opciones, TimeProvider reloj, IContextoEjecucion contexto)
+    IRepositorioCodigosCreadora codigos, OpcionesCarrito opciones, TimeProvider reloj, IContextoEjecucion contexto)
     : ICommandHandler<CrearPedidoComando, ResultadoCasoDeUso<ResultadoCrearPedido>>
 {
     public async ValueTask<ResultadoCasoDeUso<ResultadoCrearPedido>> Handle(CrearPedidoComando c, CancellationToken cancelacion)
@@ -230,7 +237,8 @@ public sealed class ManejadorCrearPedido(
             return Fallo(ErrorUniforme.DeValidacion([new ErrorCampo("lineas", $"La cantidad total de una misma variante no puede pasar de {opciones.MaxCantidad}.")], contexto.IdCorrelacion));
 
         // 2. Idempotencia por (usuaria, clave): una repetición no recalcula nada.
-        var huella = Huella(lineas, domicilio, s.MetodoEnvioId!.Trim());
+        var codigo = CodigoCreadora.Normalizar(s.CodigoCreadora); // el validador ya rechazó los mal formados
+        var huella = Huella(lineas, domicilio, s.MetodoEnvioId!.Trim(), codigo);
         if (await pedidos.ObtenerPorClaveAsync(c.UsuarioId, clave, cancelacion) is { } existente) return await Repetido(existente, huella, cancelacion);
 
         // 3. Montos del servidor.
@@ -238,9 +246,13 @@ public sealed class ManejadorCrearPedido(
             domicilio.Ciudad, domicilio.CodigoPostal, domicilio.Estado, s.MetodoEnvioId!.Trim(), cancelacion);
         if (error is not null) return Fallo(error);
 
+        // Después de cotizar: un pedido inválido a propósito no sirve para averiguar si un código existe.
+        if (codigo is not null && !await codigos.EstaDisponibleAsync(codigo, cancelacion))
+            return Fallo(ErrorUniforme.DeValidacion([new ErrorCampo("codigoCreadora", MensajesCodigoCreadora.NoDisponible)], contexto.IdCorrelacion));
+
         // 4. Pedido y mensaje en una sola transacción; si otra petición ganó la clave, se devuelve su pedido.
         var ahora = reloj.GetUtcNow();
-        var pedido = Pedido.Crear(c.UsuarioId, clave, huella, calculo!.Lineas, calculo.Envio, domicilio, ahora);
+        var pedido = Pedido.Crear(c.UsuarioId, clave, huella, calculo!.Lineas, calculo.Envio, domicilio, ahora, codigo);
         var mensaje = MensajeSalida.Crear(MensajeSalida.PedidoCreado, CalculoPedido.Carga(pedido), ahora);
         if (!await pedidos.CrearAsync(pedido, mensaje, cancelacion))
         {
@@ -259,11 +271,13 @@ public sealed class ManejadorCrearPedido(
             : Fallo(ErrorUniforme.Conflicto("Esa clave de idempotencia ya se usó con otro contenido.", contexto.IdCorrelacion));
 
     /// <summary>SHA-256 del cuerpo normalizado (slug en minúsculas, líneas ordenadas y fusionadas, textos recortados).</summary>
-    private static string Huella(IReadOnlyList<LineaResuelta> lineas, DomicilioPedido d, string metodo)
+    private static string Huella(IReadOnlyList<LineaResuelta> lineas, DomicilioPedido d, string metodo, string? codigo)
     {
         var texto = string.Join('\n', [
             metodo, d.Destinatario, d.Telefono, d.Calle, d.Ciudad, d.Estado, d.CodigoPostal,
-            .. lineas.Select(l => $"{l.Slug}|{l.VarianteId:N}|{l.Cantidad}")]);
+            .. lineas.Select(l => $"{l.Slug}|{l.VarianteId:N}|{l.Cantidad}"),
+            // Solo si hay código: sin él el texto es el de siempre y los reintentos anteriores siguen valiendo.
+            .. codigo is null ? Array.Empty<string>() : [$"creadora={codigo}"]]);
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(texto)));
     }
 
