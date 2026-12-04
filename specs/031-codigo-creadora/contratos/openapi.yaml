@@ -42,7 +42,7 @@ paths:
           content:
             application/problem+json:
               schema:
-                $ref: '#/components/schemas/ProblemDetails'
+                $ref: '#/components/schemas/ProblemDetailsReintento'
         '500':
           description: Error inesperado
           content:
@@ -237,6 +237,41 @@ components:
         idCorrelacion:
           type: string
           description: Identificador de correlación de la ejecución.
+        errores:
+          type: object
+          description: Errores por campo; solo en errores de validación.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    ProblemDetailsReintento:
+      type: object
+      required: [type, title, status, codigo, idCorrelacion, retryAfter]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI que identifica el tipo de problema.
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        codigo:
+          type: string
+          description: Código estable del error.
+        idCorrelacion:
+          type: string
+          description: Identificador de correlación de la ejecución.
+        retryAfter:
+          type: integer
+          format: int32
+          description: Segundos que hay que esperar antes de reintentar.
         errores:
           type: object
           description: Errores por campo; solo en errores de validación.

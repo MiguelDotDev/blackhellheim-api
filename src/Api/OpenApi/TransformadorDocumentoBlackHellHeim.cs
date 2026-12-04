@@ -23,6 +23,11 @@ public sealed class TransformadorDocumentoBlackHellHeim : IOpenApiDocumentTransf
         documento.Components.Schemas ??= new Dictionary<string, IOpenApiSchema>();
         documento.Components.Schemas["ProblemDetails"] = EsquemaProblemDetails();
 
+        var conReintento = EsquemaProblemDetails();
+        conReintento.Properties!["retryAfter"] = new OpenApiSchema { Type = JsonSchemaType.Integer, Format = "int32", Description = "Segundos que hay que esperar antes de reintentar." };
+        conReintento.Required!.Add("retryAfter");
+        documento.Components.Schemas["ProblemDetailsReintento"] = conReintento;
+
         foreach (var ruta in documento.Paths.Values)
         {
             foreach (var operacion in ruta.Operations?.Values ?? Enumerable.Empty<OpenApiOperation>())
@@ -37,6 +42,12 @@ public sealed class TransformadorDocumentoBlackHellHeim : IOpenApiDocumentTransf
                 }
 
                 operacion.Responses ??= new OpenApiResponses();
+                // El único 429 es el del limitador, que siempre incluye retryAfter.
+                if (operacion.Responses.TryGetValue("429", out var frenada) && frenada.Content?.TryGetValue("application/problem+json", out var medio) == true)
+                {
+                    medio.Schema = new OpenApiSchemaReference("ProblemDetailsReintento", documento);
+                }
+
                 if (!operacion.Responses.ContainsKey("500"))
                 {
                     operacion.Responses["500"] = RespuestaProblema(documento, "Error no controlado");
