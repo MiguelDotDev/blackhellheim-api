@@ -45,15 +45,23 @@ public sealed class RepositorioMockups(ContextoBlackHellHeim contexto) : IReposi
 
     public async Task<bool> CompletarAsync(Guid tareaId, IReadOnlyList<ImagenMockup> imagenes, DateTimeOffset ahora, CancellationToken c)
     {
-        await using var transaccion = await contexto.Database.BeginTransactionAsync(c);
-        var cambiadas = await contexto.TareasMockup.Where(t => t.Id == tareaId && t.Estado == EstadoTareaMockup.Pendiente)
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Estado, EstadoTareaMockup.Completada).SetProperty(t => t.FinalizadaUtc, ahora), c);
-        if (cambiadas == 0) return false; // el perdedor de la carrera no inserta nada
+        // Con reintentos activos, la transacción manual debe ir dentro de la estrategia: se repite entera.
+        var completada = await contexto.Database.CreateExecutionStrategy().ExecuteInTransactionAsync(
+            async ct =>
+            {
+                var cambiadas = await contexto.TareasMockup.Where(t => t.Id == tareaId && t.Estado == EstadoTareaMockup.Pendiente)
+                    .ExecuteUpdateAsync(s => s.SetProperty(t => t.Estado, EstadoTareaMockup.Completada).SetProperty(t => t.FinalizadaUtc, ahora), ct);
+                if (cambiadas == 0) return false; // el perdedor de la carrera no inserta nada
 
-        contexto.ImagenesMockup.AddRange(imagenes);
-        await contexto.SaveChangesAsync(c);
-        await transaccion.CommitAsync(c);
-        return true;
+                contexto.ImagenesMockup.AddRange(imagenes);
+                await contexto.SaveChangesAsync(acceptAllChangesOnSuccess: false, ct); // siguen pendientes por si se repite
+                return true;
+            },
+            // Confirmación sin respuesta: si las imágenes ya están, no se repite.
+            ct => contexto.ImagenesMockup.AsNoTracking().AnyAsync(i => i.Id == imagenes[0].Id, ct),
+            c);
+        if (completada) contexto.ChangeTracker.AcceptAllChanges();
+        return completada;
     }
 
     public async Task<bool> FallarAsync(Guid tareaId, string motivo, DateTimeOffset ahora, CancellationToken c) =>

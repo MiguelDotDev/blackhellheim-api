@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text.Json.Serialization;
@@ -63,20 +64,22 @@ public sealed class RepositorioPrecios(ContextoBlackHellHeim contexto) : IReposi
     public Task<TipoCambioDiario?> ObtenerUltimoTipoCambioAsync(CancellationToken cancelacion) =>
         contexto.TiposCambioDiarios.AsNoTracking().OrderByDescending(t => t.Fecha).FirstOrDefaultAsync(cancelacion);
 
-    public async Task<bool> GuardarTipoCambioAsync(TipoCambioDiario tasa, CancellationToken cancelacion)
-    {
-        contexto.TiposCambioDiarios.Add(tasa);
-        try
-        {
-            await contexto.SaveChangesAsync(cancelacion);
-            return true;
-        }
-        catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 })
-        {
-            contexto.Entry(tasa).State = EntityState.Detached;
-            return false;
-        }
-    }
+    // Inserción condicional: atrapar la violación del índice único no basta, EF ya la habría registrado como error.
+    public async Task<bool> GuardarTipoCambioAsync(TipoCambioDiario tasa, CancellationToken cancelacion) =>
+        await contexto.Database.ExecuteSqlRawAsync(
+            """
+            INSERT INTO dbo.TiposCambioDiarios (Id, Fecha, Valor, Fuente, ObtenidoUtc)
+            SELECT @id, @fecha, @valor, @fuente, @obtenido
+            WHERE NOT EXISTS (SELECT 1 FROM dbo.TiposCambioDiarios WITH (UPDLOCK, HOLDLOCK) WHERE Fecha = @fecha)
+            """,
+            [
+                new SqlParameter("@id", tasa.Id),
+                new SqlParameter("@fecha", SqlDbType.Date) { Value = tasa.Fecha },
+                new SqlParameter("@valor", SqlDbType.Decimal) { Precision = 10, Scale = 4, Value = tasa.Valor },
+                new SqlParameter("@fuente", SqlDbType.NVarChar, 60) { Value = tasa.Fuente },
+                new SqlParameter("@obtenido", tasa.ObtenidoUtc)
+            ],
+            cancelacion) == 1;
 
     public Task<ParametrosPrecio> ObtenerParametrosVigentesAsync(CancellationToken cancelacion) =>
         contexto.ParametrosPrecio.AsNoTracking().OrderByDescending(p => p.VigenteDesdeUtc).FirstAsync(cancelacion);
