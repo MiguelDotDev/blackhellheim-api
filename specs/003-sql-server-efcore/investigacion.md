@@ -208,3 +208,13 @@ comprobación exponga detalles internos (RF-012). No se duplica el middleware.
 | Imagen `mcr.microsoft.com/mssql/server:2022-latest` | 2022 | EULA de Microsoft; Developer Edition gratuita para desarrollo y pruebas | Documentación oficial de Microsoft | Base de datos local |
 
 Sin MediatR 13+, AutoMapper, FluentAssertions ni dependencias de licencia comercial.
+
+## Reintentos ante fallos transitorios (2026-12-04, T049)
+
+- **Decisión**: la API usa `EnableRetryOnFailure(6, 15 s)` con la lista de errores transitorios de EF Core (incluye 40613). Las migraciones conservan 8 intentos y 30 s (`FabricaContextoDiseno`).
+- **Espera**: aproximadamente 0, 1, 3, 7, 15 y 15 s (EF añade una variación aleatoria de hasta 10 %), unos 41 s más lo que tarde cada intento. Una base serverless suele reanudar en cerca de un minuto; más reintentos acercarían la petición al límite de 240 s del ingreso de Container Apps cuando cada intento agota su tiempo de conexión. Si no alcanza, la petición falla como antes y el siguiente intento del cliente o del proveedor la encuentra despierta.
+- **Transacciones manuales**: solo `RepositorioMockups.CompletarAsync`; se repite entera con `ExecuteInTransactionAsync` y verifica si la confirmación llegó a aplicarse.
+- **`POST /pedidos`**: pedido, líneas y mensaje van en un solo `SaveChanges`. Si la confirmación se aplica y se pierde la respuesta, el reintento choca con el índice único y se devuelve el pedido ya creado (200, no 201); el carrito queda sin vaciar. No se duplica.
+- **Webhooks**: en el mismo caso, la inserción del evento se ve como repetida y reciente; se responde error, el proveedor reenvía y el evento se reclama pasados 5 minutos.
+- **Otros casos de confirmación perdida**: crear un código de creadora respondería «ya existe»; rotar un token de refresco revocaría la sesión (igual que hoy cuando el cliente repite tras un error).
+- **`/salud/base`**: sin cambios; sigue acotado a 3 s.
