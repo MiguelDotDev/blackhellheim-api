@@ -27,6 +27,9 @@ Etiquetas: [BE] [DB] [MANUAL]. Pruebas primero (constitución III).
 - [ ] T014 [MANUAL] Coordinar con la web: copiar el `openapi.json` publicado; añadir a su spec 031 la firma de idempotencia con el código (R2), el `429` y que no hay editar ni desactivar; desplegar la API primero.
 - [ ] T015 [MANUAL] Importar las tareas a Jira (BHH).
 
+## Fase 6: pulido tras la verificación (2026-12-04)
+- [x] T016 [BE] [US1] Declarar `retryAfter` del `429` de validar (esquema `ProblemDetailsReintento` en el contrato y en el documento publicado), con prueba de contrato (RF-011).
+
 ## Orden y dependencias
 T001 → T002 → T003 → T004 → T005 → T006 → T007 → T008 → T009 → T010 → T011 → T012 → T013–T015. T008 y T009 van en el mismo commit: el contrato 028 modificado sin el código deja en rojo la prueba de contrato.
 

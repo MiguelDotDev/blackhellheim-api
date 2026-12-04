@@ -71,6 +71,7 @@ services:
       Stripe__MetodosPago: ${BHH_STRIPE_METODOS:-card,oxxo}
       Stripe__DiasVigenciaOxxo: ${BHH_STRIPE_DIAS_OXXO:-3}
       Stripe__HorasExpiracion: ${BHH_STRIPE_HORAS_EXPIRACION:-23}
+      Stripe__Idioma: ${BHH_STRIPE_IDIOMA:-es-419}
       # Almacén de arte (historia 017): por omisión Azurite del compose; en producción, la cadena de la Storage Account.
       AlmacenArchivos__CadenaConexion: ${BHH_ALMACEN_CADENA:-UseDevelopmentStorage=true;DevelopmentStorageProxyUri=http://azurite}
     ports:
