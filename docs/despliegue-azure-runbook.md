@@ -97,7 +97,7 @@ Al terminar: `unset BHH_SQL_CLAVE BHH_JWT_CLAVE BHH_ADMIN_CORREO BHH_ADMIN_CLAVE
      "Stripe__MetodosPago=card,oxxo" "Stripe__UrlExito=<URL de éxito de la web>" "Stripe__UrlCancelacion=<URL de cancelación de la web>"
    unset BHH_STRIPE_CLAVE BHH_STRIPE_SECRETO_WEBHOOK
    ```
-   Opcionales: `Stripe__DiasVigenciaOxxo` (3) y `Stripe__HorasExpiracion` (23, máximo 23).
+   Opcionales: `Stripe__DiasVigenciaOxxo` (3), `Stripe__HorasExpiracion` (23, máximo 23) y `Stripe__Idioma` (`es-419`; un valor que Stripe no admita impide arrancar).
 3. En local usa claves de prueba en `.env`: `BHH_STRIPE_CLAVE` y `BHH_STRIPE_SECRETO_WEBHOOK`.
 4. Revisa a mano los intentos con alerta (`IntentosPago.Alerta`): los cobros con tarjeta se reembolsan en el panel; OXXO no admite reembolso por Stripe.
 

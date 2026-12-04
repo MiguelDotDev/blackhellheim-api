@@ -50,7 +50,11 @@ Criterio independiente: cada evento deja el intento y el pedido en el estado esp
 - [ ] T026 [BE] Registrar en el webhook de Stripe el tipo de evento, el id `evt_…` y el estado HTTP devuelto, sin cuerpo ni secretos.
 - [ ] T027 [BE] Fijar la cabecera `Stripe-Version` en `PasarelaPagoStripe` (al menos `2026-09-30.endive`) para que un cambio de versión de la cuenta no altere la petición; revisar aparte la versión del endpoint del webhook.
 
+## Fase 10: idioma de Checkout (2026-12-04)
+- [x] T028 [BE] Pruebas primero (cuerpo exacto enviado a Stripe y valor no admitido) y `locale` configurable con `Stripe__Idioma` (`es-419`) (RF-010).
+- [ ] T029 [MANUAL] Tras desplegar, iniciar el pago de un pedido nuevo y comprobar que Stripe responde 200 y la página sale en español.
+
 ## Dependencias y paralelismo
 HU-28 implementada. Fase 2 bloquea el resto; US2 es independiente de US1; US3 necesita ambas. MVP = fases 1–5.
 
-**Trazabilidad**: RF-001→T008,T011,T013–T014; RF-002→T007,T010; RF-003→T012,T014; RF-004→T013–T014,T018; RF-005→T004–T006,T009,T016–T017; RF-006→T008,T011; RF-007→todas; RF-008→T006,T009,T015,T017; RF-009→T020–T021; CE-001→T012; CE-002→T018; CE-003→T015–T016.
+**Trazabilidad**: RF-001→T008,T011,T013–T014; RF-002→T007,T010; RF-003→T012,T014; RF-004→T013–T014,T018; RF-005→T004–T006,T009,T016–T017; RF-006→T008,T011; RF-007→todas; RF-008→T006,T009,T015,T017; RF-009→T020–T021; RF-010→T028–T029; CE-001→T012; CE-002→T018; CE-003→T015–T016.
