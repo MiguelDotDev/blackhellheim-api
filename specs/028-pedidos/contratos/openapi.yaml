@@ -36,7 +36,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/PedidoDto'
         '400':
-          description: Sin clave, sin líneas, cantidad fuera de rango, diseño inexistente o no publicado, variante inexistente o inactiva, variante que no pertenece al diseño, método de envío ya no disponible o domicilio inválido
+          description: Sin clave, sin líneas, cantidad fuera de rango, diseño inexistente o no publicado, variante inexistente o inactiva, variante que no pertenece al diseño, método de envío ya no disponible, domicilio inválido o código de creadora mal formado o no disponible
           content:
             application/problem+json:
               schema:
@@ -166,6 +166,9 @@ components:
         metodoEnvioId:
           type: [string, 'null']
           description: Obligatorio; id de un método devuelto por la cotización de envío (HU-26), que el servidor recotiza.
+        codigoCreadora:
+          type: [string, 'null']
+          description: Opcional; 4 a 20 letras o dígitos, sin distinguir mayúsculas. Ausente, null o vacío es "sin código". No cambia los montos. Forma parte de la huella de idempotencia.
     LineaPedidoDto:
       type: object
       required: [disenoSlug, disenoNombre, varianteId, color, talla, cantidad, precioUnitarioMxn]
@@ -190,7 +193,7 @@ components:
           format: double
     PedidoDto:
       type: object
-      required: [id, estado, lineas, subtotalMxn, envioMxn, totalMxn, domicilio, metodoEnvioNombre, creadoUtc, pagadoUtc]
+      required: [id, estado, lineas, subtotalMxn, envioMxn, totalMxn, domicilio, metodoEnvioNombre, creadoUtc, pagadoUtc, codigoCreadora]
       properties:
         id:
           type: string
@@ -222,6 +225,9 @@ components:
           type: [string, 'null']
           format: date-time
           description: Fecha en que se confirmó el pago; null si no se ha pagado.
+        codigoCreadora:
+          type: [string, 'null']
+          description: Código guardado en el pedido, normalizado; null si no lleva.
     ProblemDetails:
       type: object
       required: [type, title, status, codigo, idCorrelacion]

@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using BlackHellHeim.Aplicacion.Autenticacion;
+using BlackHellHeim.Aplicacion.Creadoras;
 using BlackHellHeim.Aplicacion.Pedidos;
 using BlackHellHeim.Aplicacion.Impresion;
 using BlackHellHeim.Aplicacion.Precios;
@@ -17,6 +18,8 @@ using Mediator;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Xunit;
@@ -286,6 +289,115 @@ public class PedidosSqlServerPruebas(ContenedorSqlServer sql)
         Assert.Equal(["Calavera", "Lobo"], detalle.GetProperty("lineas").EnumerateArray().Select(l => l.GetProperty("disenoNombre").GetString()!).Order());
         Assert.Equal("M", detalle.GetProperty("lineas")[0].GetProperty("talla").GetString());
         Assert.NotEqual(JsonValueKind.Null, detalle.GetProperty("pagadoUtc").ValueKind);
+    }
+
+    // --- Código de creadora (HU-31) ---
+    private static object ConCodigo(Escenario e, string? codigo) => new
+    {
+        domicilio = new { destinatario = "Ana", telefono = "5512345678", calle = "Calle 1", ciudad = "CDMX", estado = "CDMX", codigoPostal = "06600" },
+        lineas = new[] { new { disenoSlug = "calavera", varianteId = e.Compartida.Id, cantidad = 2 } },
+        metodoEnvioId = "STANDARD",
+        codigoCreadora = codigo
+    };
+
+    private static Task Sembrar(string cadena, string codigo) =>
+        Ejecutar(cadena, $"INSERT dbo.CodigosCreadora (Codigo, NombreCreadora, Activo, CreadoUtc) VALUES ('{codigo}', 'Ana', 1, SYSUTCDATETIME())");
+
+    [Fact]
+    public async Task LaMigracionDeCodigosEsAditivaSobrePedidosExistentes()
+    {
+        var cadena = await sql.CrearBaseAsync();
+        await using var c = Nuevo(cadena);
+        await c.GetInfrastructure().GetRequiredService<IMigrator>().MigrateAsync("AgregarBorradoresPedido");
+        var usuaria = Guid.NewGuid();
+        await Ejecutar(cadena, "INSERT dbo.AspNetUsers (Id, EmailConfirmed, PhoneNumberConfirmed, TwoFactorEnabled, LockoutEnabled, AccessFailedCount, FechaCreacionUtc) VALUES (@u, 0, 0, 0, 0, 0, SYSUTCDATETIME())",
+            new SqlParameter("@u", usuaria));
+        // La misma sentencia que usa la revisión anterior de la API: no nombra la columna nueva.
+        Task Insertar(string clave) => Ejecutar(cadena,
+            """
+            INSERT dbo.Pedidos (Id, UsuarioId, Estado, ClaveIdempotencia, HuellaCuerpo, SubtotalMxn, EnvioMxn, TotalMxn, MetodoEnvioId, MetodoEnvioNombre,
+                DiasEnvioMin, DiasEnvioMax, DestinatarioNombre, Telefono, Calle, Ciudad, EstadoDomicilio, CodigoPostal, CreadoUtc, ActualizadoUtc)
+            VALUES (NEWID(), @u, 'PendientePago', @k, REPLICATE('a', 64), 400, 179, 579, 'STANDARD', 'Envío', 3, 5, 'Ana', '55', 'Calle', 'CDMX', 'CDMX', '06600', SYSUTCDATETIME(), SYSUTCDATETIME())
+            """, new SqlParameter("@u", usuaria), new SqlParameter("@k", clave));
+        await Insertar("antes");
+
+        await c.Database.MigrateAsync();
+        await Insertar("revision-anterior");
+
+        var pedidos = await c.Pedidos.AsNoTracking().ToListAsync();
+        Assert.Equal(2, pedidos.Count);
+        Assert.All(pedidos, p => Assert.Equal((null, 579m, new string('a', 64)), (p.CodigoCreadora, p.TotalMxn, p.HuellaCuerpo)));
+        Assert.Equal(1, await sql.ConsultarEscalarAsync<int>(cadena, "SELECT COUNT(*) FROM sys.indexes WHERE name = 'IX_Pedidos_CodigoCreadora'"));
+        Assert.Equal(1, await sql.ConsultarEscalarAsync<int>(cadena, "SELECT COUNT(*) FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID('dbo.Pedidos') AND referenced_object_id = OBJECT_ID('dbo.CodigosCreadora') AND is_not_trusted = 0"));
+    }
+
+    [Fact]
+    public async Task AltasSimultaneasDelMismoCodigoCreanUnoSoloSinDistinguirMayusculas()
+    {
+        var e = await PrepararAsync();
+        var (f, _, ambito) = Sitio(e);
+        await using var _ = f;
+
+        var resultados = await Task.WhenAll(Enumerable.Range(0, 10).Select(i => Task.Run(async () =>
+        {
+            using var a = ambito();
+            return await a.ServiceProvider.GetRequiredService<ISender>().Send(new CrearCodigoCreadoraComando(new(i % 2 == 0 ? "ana10" : "ANA10", "Ana")));
+        })));
+
+        Assert.Equal(1, resultados.Count(r => r.EsExito));
+        Assert.All(resultados.Where(r => !r.EsExito), r => Assert.Equal("codigo_creadora_duplicado", r.Error!.Codigo));
+        Assert.Equal(1, await Contar(e.Cadena, "CodigosCreadora"));
+        using var lectura = ambito();
+        var lista = await lectura.ServiceProvider.GetRequiredService<ISender>().Send(new ListarCodigosCreadoraQuery(null, null));
+        Assert.Equal("ANA10", Assert.Single(lista.Valor!.Elementos).Codigo);
+        var valido = await lectura.ServiceProvider.GetRequiredService<ISender>().Send(new ValidarCodigoCreadoraQuery(" Ana10 "));
+        Assert.True(valido.EsExito);
+        await Ejecutar(e.Cadena, "UPDATE dbo.CodigosCreadora SET Activo = 0");
+        Assert.False((await lectura.ServiceProvider.GetRequiredService<ISender>().Send(new ValidarCodigoCreadoraQuery("ANA10"))).EsExito);
+    }
+
+    [Fact]
+    public async Task DosCodigosSimultaneosConLaMismaClaveDanUnPedidoYUnConflicto() // caso 10
+    {
+        var e = await PrepararAsync();
+        var (f, cliente, ambito) = Sitio(e);
+        await using var _ = f;
+        await Sembrar(e.Cadena, "ANA10");
+        await Sembrar(e.Cadena, "LUZ20");
+        var c = cliente(e.Ana);
+
+        var r = await Task.WhenAll(new[] { "ANA10", "LUZ20" }.Select(x => Task.Run(() => Post(c, ConCodigo(e, x), "k-carrera"))));
+
+        Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Conflict], r.Select(x => x.StatusCode).Order());
+        Assert.Equal(1, await Contar(e.Cadena, "Pedidos"));
+        var ganador = (await Json(r.Single(x => x.StatusCode == HttpStatusCode.Created)));
+        var codigo = ganador.GetProperty("codigoCreadora").GetString();
+        Assert.Equal(codigo, await sql.ConsultarEscalarAsync<string>(e.Cadena, "SELECT CodigoCreadora FROM dbo.Pedidos"));
+
+        var id = ganador.GetProperty("id").GetGuid();
+        var centavos = (long)(ganador.GetProperty("totalMxn").GetDecimal() * 100);
+        using var a = ambito();
+        var pagado = await a.ServiceProvider.GetRequiredService<ISender>().Send(new MarcarPedidoPagadoComando(id, centavos));
+        Assert.Equal((codigo, "Pagado"), (pagado.Valor!.Pedido.CodigoCreadora, pagado.Valor.Pedido.Estado));
+        Assert.Equal(0, await Contar(e.Cadena, "MensajesSalida", $"Carga LIKE '%{codigo}%'"));
+
+        var fk = await Assert.ThrowsAsync<SqlException>(() => Ejecutar(e.Cadena, "UPDATE dbo.Pedidos SET CodigoCreadora = 'NADA1'"));
+        Assert.Equal(547, fk.Number);
+    }
+
+    [Fact]
+    public async Task ElMismoPedidoConYSinCodigoCuestaLoMismo()
+    {
+        var e = await PrepararAsync();
+        var (f, cliente, _) = Sitio(e);
+        await using var _ = f;
+        await Sembrar(e.Cadena, "ANA10");
+
+        var sin = await Json(await Post(cliente(e.Ana), ConCodigo(e, null), "k1"));
+        var con = await Json(await Post(cliente(e.Beto), ConCodigo(e, "ana10"), "k1"));
+
+        foreach (var monto in new[] { "subtotalMxn", "envioMxn", "totalMxn" }) Assert.Equal(sin.GetProperty(monto).GetDecimal(), con.GetProperty(monto).GetDecimal());
+        Assert.Equal("ANA10", con.GetProperty("codigoCreadora").GetString());
     }
 
     private static async Task Ejecutar(string cadena, string texto, params SqlParameter[] ps)

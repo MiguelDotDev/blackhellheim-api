@@ -56,7 +56,7 @@ public class PagosCasosDeUsoPruebas
         var d = _catalogo.AgregarDiseno("calavera");
         var v = _catalogo.AgregarVariante();
         _catalogo.Relacionar(d, v);
-        await new ManejadorCrearPedido(_pedidos, _catalogo, _precios, Cotizador(), new BlackHellHeim.Aplicacion.Carritos.OpcionesCarrito(), _reloj, _contexto)
+        await new ManejadorCrearPedido(_pedidos, _catalogo, _precios, Cotizador(), new RepositorioCodigosEnMemoria(), new BlackHellHeim.Aplicacion.Carritos.OpcionesCarrito(), _reloj, _contexto)
             .Handle(new(Usuaria, "k1", new CrearPedidoSolicitud
             {
                 Domicilio = new("Ana", "5512345678", "Calle 1", "CDMX", "CDMX", "06600"),

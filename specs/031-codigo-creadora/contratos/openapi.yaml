@@ -1,0 +1,246 @@
+openapi: 3.1.1
+info:
+  title: BlackHellHeim API — códigos de creadora
+  version: 0.10.0
+  description: >
+    Rutas nuevas de la historia 031. Los cambios a POST /pedidos y PedidoDto (resumidos en cambios-028.md)
+    ya están en el contrato 028.
+paths:
+  /codigos-creadora/validar:
+    post:
+      operationId: validarCodigoCreadora
+      summary: Comprueba que un código esté disponible; no reserva nada
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ValidarCodigoSolicitud'
+      responses:
+        '200':
+          description: Código disponible, normalizado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodigoValidoDto'
+        '400':
+          description: Falta, formato inválido o código no disponible (inexistente o inactivo, sin distinguirlos); errores.codigo
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '429':
+          description: Más de 10 solicitudes en un minuto; codigo demasiadas_solicitudes y retryAfter
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '503':
+          description: Base de datos no disponible
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /admin/codigos-creadora:
+    get:
+      operationId: listarCodigosCreadora
+      summary: Códigos de creadora, del más reciente al más antiguo
+      security:
+        - bearer: []
+      parameters:
+        - name: pagina
+          in: query
+          description: Página, desde 1 (por omisión 1).
+          schema:
+            type: integer
+            format: int32
+        - name: tamano
+          in: query
+          description: Tamaño de página, de 1 a 50 (por omisión 10).
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '200':
+          description: Página de códigos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaCodigosCreadoraDto'
+        '400':
+          description: pagina o tamano fuera de rango
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Sin rol Administrador
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    post:
+      operationId: crearCodigoCreadora
+      summary: Crea un código activo
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CrearCodigoCreadoraSolicitud'
+      responses:
+        '201':
+          description: Código creado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CodigoCreadoraDto'
+        '400':
+          description: Formato de código inválido o nombre vacío o demasiado largo
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Sin rol Administrador
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: El código ya existe; codigo codigo_creadora_duplicado y errores.codigo
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ValidarCodigoSolicitud:
+      type: object
+      required: [codigo]
+      properties:
+        codigo:
+          type: [string, 'null']
+          description: Obligatorio; 4 a 20 letras o dígitos, sin distinguir mayúsculas; se recortan los extremos.
+    CodigoValidoDto:
+      type: object
+      required: [codigo]
+      properties:
+        codigo:
+          type: string
+    CrearCodigoCreadoraSolicitud:
+      type: object
+      required: [codigo, nombreCreadora]
+      properties:
+        codigo:
+          type: [string, 'null']
+          description: Obligatorio; mismo formato que al validar.
+        nombreCreadora:
+          type: [string, 'null']
+          description: Obligatorio; de 1 a 120 caracteres tras recortar.
+    CodigoCreadoraDto:
+      type: object
+      required: [codigo, nombreCreadora, activo, creadoUtc]
+      properties:
+        codigo:
+          type: string
+        nombreCreadora:
+          type: string
+        activo:
+          type: boolean
+        creadoUtc:
+          type: string
+          format: date-time
+    PaginaCodigosCreadoraDto:
+      type: object
+      required: [elementos, pagina, tamano, total]
+      properties:
+        elementos:
+          type: array
+          items:
+            $ref: '#/components/schemas/CodigoCreadoraDto'
+        pagina:
+          type: integer
+          format: int32
+        tamano:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+    ProblemDetails:
+      type: object
+      required: [type, title, status, codigo, idCorrelacion]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI que identifica el tipo de problema.
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        codigo:
+          type: string
+          description: Código estable del error.
+        idCorrelacion:
+          type: string
+          description: Identificador de correlación de la ejecución.
+        errores:
+          type: object
+          description: Errores por campo; solo en errores de validación.
+          additionalProperties:
+            type: array
+            items:
+              type: string
