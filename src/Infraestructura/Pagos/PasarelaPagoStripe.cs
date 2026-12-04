@@ -24,6 +24,7 @@ public sealed partial class PasarelaPagoStripe(
         var campos = new Dictionary<string, string>
         {
             ["mode"] = "payment",
+            ["locale"] = o.Idioma,
             ["line_items[0][quantity]"] = "1",
             ["line_items[0][price_data][currency]"] = "mxn",
             ["line_items[0][price_data][unit_amount]"] = s.MontoCentavos.ToString(CultureInfo.InvariantCulture),

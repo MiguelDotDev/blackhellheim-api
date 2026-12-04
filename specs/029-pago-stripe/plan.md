@@ -36,6 +36,11 @@ Decisiones tomadas al implementar:
 ## Corrección tras la prueba real (2026-12-03)
 Stripe ya no admite `payment_method_types` al crear la sesión (400 en producción). El adaptador envía `allowed_payment_method_types[]` con la misma lista de `Stripe__MetodosPago`; la regla de OXXO por importe no cambia. Las pruebas no lo detectaron porque comprobaban la forma documentada antes del cambio. Además, ante un error se registran `error.type`, `error.code`, `error.param` y `error.message` (recortado y sin claves). Detalle en [research.md](research.md).
 
+## Idioma de Checkout (2026-12-04, RF-010)
+`PasarelaPagoStripe` envía `locale` desde `Stripe__Idioma` (`es-419`). Sin migración ni dependencias. Las sesiones ya creadas conservan su idioma hasta vencer.
+
+**Reversión**: devolver el 100 % del tráfico a la revisión anterior (*Actions → Revertir despliegue*, con `revision` = la que tenía el tráfico antes, o `./scripts/azure/revertir.sh <revisión>`) y comprobar `/salud`. No hay esquema que revertir por este cambio. Si solo falla el idioma, basta `az containerapp update` con `Stripe__Idioma=auto`, que crea una revisión nueva.
+
 ## Estructura
 `Dominio/Pagos`, `Aplicacion/Pagos`, `Infraestructura/Pagos` (adaptador, verificador, repositorio), `Api/Endpoints/PagosEndpoints.cs`, migración `AgregarIntentosPago`. Se tocan además `Aplicacion/Pedidos` (comando y recálculo), `Aplicacion/Webhooks` y la configuración EF de `Pedido`.
 

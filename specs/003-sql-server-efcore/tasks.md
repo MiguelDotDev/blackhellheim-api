@@ -110,6 +110,10 @@
 - [X] T046 [MANUAL] Actualizar `docs/scrum/backlog.md` (fila de la HU3: Spec = `specs/003-sql-server-efcore`, Estado = Hecha) tras aprobar la verificación final, y el `**Estado**` de `spec.md`.
 - [X] T047 [BE] Verificación final: `dotnet build BlackHellHeim.sln` sin advertencias nuevas, `dotnet test BlackHellHeim.sln` en verde (requiere Docker para las pruebas de persistencia) y `docker compose up -d --wait sqlserver` con la base sana.
 
+## Fase 8: pulido (2026-12-04)
+
+- [X] T048 [BE] Corregir en `AGENTS.md` el comando de migraciones (`-s src/Api` falla porque la API no referencia `Microsoft.EntityFrameworkCore.Design`); verificado con `-s src/Infraestructura` generando una migración de prueba y borrándola.
+
 ## Dependencias
 
 - Fase 1 → Fase 2 → US1 → US2 (reutiliza la migración) → US3 → US4 (necesita la persistencia registrada de US3).

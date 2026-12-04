@@ -118,11 +118,14 @@ public class StripeAdaptadorPruebas
     {
         public HttpRequestMessage? Peticion { get; private set; }
         public Dictionary<string, string> Formulario { get; private set; } = [];
+        public string Cuerpo { get; private set; } = "";
+        public string? Tipo { get; private set; }
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage r, CancellationToken c)
         {
             Peticion = r;
-            Formulario = (await r.Content!.ReadAsStringAsync(c)).Split('&').Select(p => p.Split('='))
+            (Cuerpo, Tipo) = (await r.Content!.ReadAsStringAsync(c), r.Content.Headers.ContentType?.MediaType);
+            Formulario = Cuerpo.Split('&').Select(p => p.Split('='))
                 .ToDictionary(p => WebUtility.UrlDecode(p[0]), p => WebUtility.UrlDecode(p[1]));
             return responder();
         }
@@ -211,6 +214,45 @@ public class StripeAdaptadorPruebas
         Assert.DoesNotContain(f.Keys, k => k.StartsWith("payment_method_types", StringComparison.Ordinal));
         Assert.Equal((pedido.ToString(), pedido.ToString(), expira.ToString()), (f["client_reference_id"], f["metadata[pedido_id]"], f["expires_at"]));
         Assert.Equal(($"https://web.test/exito?pedido={pedido}", $"https://web.test/cancelado?pedido={pedido}"), (f["success_url"], f["cancel_url"]));
+    }
+
+    [Theory]
+    [InlineData(null, "es-419")]
+    [InlineData("auto", "auto")]
+    public async Task ElCuerpoEnviadoAStripeEsExactamenteElEsperado(string? configurado, string enviado)
+    {
+        var pedido = Guid.Parse("11111111-2222-3333-4444-555555555555");
+        var o = Opciones();
+        if (configurado is not null) o.Idioma = configurado;
+        var m = new Manejador(() => Json(HttpStatusCode.OK, """{"id":"cs","url":"https://c.test","expires_at":1}"""));
+
+        await Pasarela(m, o).CrearSesionAsync(new(pedido, 57900, ["card", "oxxo"]), default);
+
+        var campos = new[]
+        {
+            ("mode", "payment"), ("locale", enviado),
+            ("line_items[0][quantity]", "1"), ("line_items[0][price_data][currency]", "mxn"),
+            ("line_items[0][price_data][unit_amount]", "57900"), ("line_items[0][price_data][product_data][name]", "Pedido BlackHellHeim"),
+            ("client_reference_id", pedido.ToString()), ("metadata[pedido_id]", pedido.ToString()),
+            ("expires_at", Ahora.AddHours(23).ToUnixTimeSeconds().ToString()),
+            ("success_url", $"https://web.test/exito?pedido={pedido}"), ("cancel_url", $"https://web.test/cancelado?pedido={pedido}"),
+            ("allowed_payment_method_types[0]", "card"), ("allowed_payment_method_types[1]", "oxxo"),
+            ("payment_method_options[oxxo][expires_after_days]", "3")
+        };
+        Assert.Equal("application/x-www-form-urlencoded", m.Tipo);
+        Assert.Equal(await new FormUrlEncodedContent(campos.Select(c => KeyValuePair.Create(c.Item1, c.Item2))).ReadAsStringAsync(), m.Cuerpo);
+    }
+
+    [Theory]
+    [InlineData("es-MX")]
+    [InlineData("ES-419")]
+    [InlineData("")]
+    public void UnIdiomaQueStripeNoAdmiteImpideArrancar(string idioma)
+    {
+        var o = Opciones();
+        o.Idioma = idioma;
+
+        Assert.Contains("Stripe__Idioma", Assert.Throws<InvalidOperationException>(o.Validar).Message);
     }
 
     [Theory]
