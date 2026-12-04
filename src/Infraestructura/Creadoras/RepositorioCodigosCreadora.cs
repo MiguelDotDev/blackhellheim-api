@@ -26,6 +26,9 @@ public sealed class RepositorioCodigosCreadora(ContextoBlackHellHeim contexto) :
         }
     }
 
+    public async Task<IReadOnlyList<CodigoCreadora>> ListarTodosAsync(CancellationToken cancelacion) =>
+        await contexto.CodigosCreadora.AsNoTracking().OrderBy(c => c.Codigo).ToListAsync(cancelacion);
+
     public async Task<(IReadOnlyList<CodigoCreadora> Codigos, int Total)> ListarAsync(int pagina, int tamano, CancellationToken cancelacion)
     {
         var todos = contexto.CodigosCreadora.AsNoTracking();

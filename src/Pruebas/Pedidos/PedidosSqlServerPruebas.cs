@@ -8,6 +8,7 @@ using BlackHellHeim.Aplicacion.Pedidos;
 using BlackHellHeim.Aplicacion.Impresion;
 using BlackHellHeim.Aplicacion.Precios;
 using BlackHellHeim.Dominio.Disenos;
+using BlackHellHeim.Dominio.Pedidos;
 using BlackHellHeim.Infraestructura.Identidad;
 using BlackHellHeim.Infraestructura.Persistencia;
 using BlackHellHeim.Pruebas.Comun;
@@ -398,6 +399,68 @@ public class PedidosSqlServerPruebas(ContenedorSqlServer sql)
 
         foreach (var monto in new[] { "subtotalMxn", "envioMxn", "totalMxn" }) Assert.Equal(sin.GetProperty(monto).GetDecimal(), con.GetProperty(monto).GetDecimal());
         Assert.Equal("ANA10", con.GetProperty("codigoCreadora").GetString());
+    }
+
+    private static HttpClient Administradora(HttpClient c, Func<IServiceScope> ambito)
+    {
+        using var a = ambito();
+        var token = a.ServiceProvider.GetRequiredService<IEmisorTokens>().CrearTokenAcceso(new UsuarioIdentidad(Guid.NewGuid(), "admin@blackhellheim.test", "Administrador"));
+        c.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        return c;
+    }
+
+    [Fact]
+    public async Task AdministracionListaSumaYEntregaUnaSolaVezConSqlServer() // HU-38: CE-002 y CE-003
+    {
+        var e = await PrepararAsync();
+        var (f, cliente, ambito) = Sitio(e);
+        await using var _ = f;
+        var admin = Administradora(cliente(Guid.NewGuid()), ambito);
+
+        var vacio = await Json(await admin.GetAsync("/admin/ventas"));
+        Assert.Equal((0, 0m, 0), (vacio.GetProperty("pedidosEntregados").GetInt32(), vacio.GetProperty("totalEntregadoMxn").GetDecimal(), vacio.GetProperty("porCodigo").GetArrayLength()));
+
+        await Sembrar(e.Cadena, "ANA10");
+        await Sembrar(e.Cadena, "LUZ20");
+        await Ejecutar(e.Cadena, "UPDATE dbo.CodigosCreadora SET Activo = 0 WHERE Codigo = 'LUZ20'");
+        var ids = new List<Guid>();
+        foreach (var (usuaria, clave, codigo) in new[] { (e.Ana, "k1", "ANA10"), (e.Beto, "k2", "ANA10"), (e.Ana, "k3", "ANA10"), (e.Beto, "k4", (string?)null) })
+            ids.Add((await Json(await Post(cliente(usuaria), ConCodigo(e, codigo), clave))).GetProperty("id").GetGuid());
+
+        // Solo en pruebas se llega a Enviado, y con los métodos del dominio: producción no tiene ese camino todavía.
+        async Task Avanzar(Guid id, EstadoPedido destino)
+        {
+            await using var c = Nuevo(e.Cadena);
+            var p = await c.Pedidos.Include(x => x.Lineas).SingleAsync(x => x.Id == id);
+            AdminPedidosPruebas.Avanzar(p, destino);
+            await c.SaveChangesAsync();
+        }
+        await Avanzar(ids[0], EstadoPedido.Enviado);
+        await Avanzar(ids[1], EstadoPedido.Pagado);
+        await Avanzar(ids[3], EstadoPedido.Enviado);
+
+        var entregas = await Task.WhenAll(Enumerable.Range(0, 10).Select(_ => Task.Run(() => admin.PostAsync($"/admin/pedidos/{ids[0]}/entregar", null))));
+        Assert.Equal(1, entregas.Count(r => r.StatusCode == HttpStatusCode.OK));
+        Assert.Equal(9, entregas.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+        Assert.Equal(1, await Contar(e.Cadena, "Pedidos", "Estado = 'Entregado'"));
+        Assert.Equal(HttpStatusCode.OK, (await admin.PostAsync($"/admin/pedidos/{ids[3]}/entregar", null)).StatusCode);
+
+        var total = await sql.ConsultarEscalarAsync<decimal>(e.Cadena, $"SELECT TotalMxn FROM dbo.Pedidos WHERE Id = '{ids[0]}'");
+        var ventas = await Json(await admin.GetAsync("/admin/ventas"));
+        Assert.Equal((2, 2 * total), (ventas.GetProperty("pedidosEntregados").GetInt32(), ventas.GetProperty("totalEntregadoMxn").GetDecimal()));
+        var codigos = ventas.GetProperty("porCodigo").EnumerateArray().Select(c => (c.GetProperty("codigo").GetString(), c.GetProperty("activo").GetBoolean(),
+            c.GetProperty("pedidosEntregados").GetInt32(), c.GetProperty("totalEntregadoMxn").GetDecimal(), c.GetProperty("compras").GetInt32(), c.GetProperty("totalComprasMxn").GetDecimal()));
+        Assert.Equal([("ANA10", true, 1, total, 2, 2 * total), ("LUZ20", false, 0, 0m, 0, 0m)], codigos);
+
+        var compras = await Json(await admin.GetAsync("/admin/pedidos?codigo=ana10&soloCompras=true&tamano=1&pagina=2"));
+        Assert.Equal(2, compras.GetProperty("total").GetInt32()); // CE-002
+        Assert.Equal(ids[0], compras.GetProperty("elementos")[0].GetProperty("id").GetGuid());
+        var pendientes = await Json(await admin.GetAsync("/admin/pedidos?estado=PendientePago"));
+        Assert.Equal(ids[2], Assert.Single(pendientes.GetProperty("elementos").EnumerateArray()).GetProperty("id").GetGuid());
+        Assert.Equal(4, (await Json(await admin.GetAsync("/admin/pedidos"))).GetProperty("total").GetInt32());
+        Assert.Equal(3, (await Json(await admin.GetAsync("/admin/pedidos?soloCompras=true"))).GetProperty("total").GetInt32());
+        var detalle = await Json(await admin.GetAsync($"/admin/pedidos/{ids[0]}"));
+        Assert.Equal(("Entregado", e.Ana, 2), (detalle.GetProperty("estado").GetString(), detalle.GetProperty("clienteId").GetGuid(), detalle.GetProperty("piezas").GetInt32()));
     }
 
     private static async Task Ejecutar(string cadena, string texto, params SqlParameter[] ps)

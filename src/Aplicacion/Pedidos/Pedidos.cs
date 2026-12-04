@@ -43,6 +43,9 @@ public sealed record PedidoResumenDto(Guid Id, DateTimeOffset CreadoUtc, string 
 
 public sealed record PaginaPedidosDto(IReadOnlyList<PedidoResumenDto> Elementos, int Pagina, int Tamano, int Total);
 
+/// <summary>Suma de pedidos por (código de creadora, estado); el código nulo es «sin código».</summary>
+public sealed record TotalPedidos(string? CodigoCreadora, EstadoPedido Estado, int Pedidos, decimal TotalMxn);
+
 public sealed record ResultadoCrearPedido(PedidoDto Pedido, bool Creado);
 
 public interface IRepositorioPedidos
@@ -50,6 +53,11 @@ public interface IRepositorioPedidos
     Task<Pedido?> ObtenerAsync(Guid usuarioId, Guid pedidoId, CancellationToken cancelacion);
     /// <summary>Una página de los pedidos de la usuaria, del más reciente al más antiguo, y cuántos tiene en total.</summary>
     Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarAsync(Guid usuarioId, int pagina, int tamano, CancellationToken cancelacion);
+
+    /// <summary>Administración (HU-38): como <see cref="ListarAsync"/> pero de todas las usuarias; <c>estados</c> o <c>codigo</c> nulos no filtran.</summary>
+    Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarTodosAsync(IReadOnlyCollection<EstadoPedido>? estados, string? codigo, int pagina, int tamano, CancellationToken cancelacion);
+
+    Task<IReadOnlyList<TotalPedidos>> TotalizarAsync(CancellationToken cancelacion);
 
     Task<Pedido?> ObtenerPorIdAsync(Guid pedidoId, CancellationToken cancelacion);
     Task<Pedido?> ObtenerPorClaveAsync(Guid usuarioId, string clave, CancellationToken cancelacion);
