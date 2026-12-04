@@ -1,0 +1,320 @@
+openapi: 3.1.1
+x-pendiente: true
+info:
+  title: BlackHellHeim API — administración de pedidos y ventas
+  version: 0.11.0
+  description: Contrato de la historia 038 (parte API). Todas las rutas exigen rol Administrador.
+paths:
+  /admin/pedidos:
+    get:
+      operationId: listarPedidosAdmin
+      summary: Todos los pedidos, del más reciente al más antiguo
+      security:
+        - bearer: []
+      parameters:
+        - name: pagina
+          in: query
+          description: Desde 1 (por omisión 1).
+          schema: { type: integer, format: int32 }
+        - name: tamano
+          in: query
+          description: De 1 a 50 (por omisión 10).
+          schema: { type: integer, format: int32 }
+        - name: estado
+          in: query
+          description: Filtra por estado.
+          schema: { type: string, enum: [PendientePago, Pagado, EnProduccion, Enviado, Entregado, Cancelado, Reembolsado] }
+        - name: codigo
+          in: query
+          description: Código de creadora; se normaliza.
+          schema: { type: string }
+        - name: soloCompras
+          in: query
+          description: Solo Pagado, EnProduccion, Enviado y Entregado (por omisión false).
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Página de pedidos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaPedidosAdminDto'
+        '400':
+          description: Parámetro fuera de rango o inválido; errores por campo (un valor no convertible responde 400 sin cuerpo)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Sin rol Administrador
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /admin/pedidos/{id}:
+    get:
+      operationId: obtenerPedidoAdmin
+      summary: Detalle de un pedido, con domicilio
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Id del pedido
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Pedido; Cache-Control no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoAdminDto'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Sin rol Administrador
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: No existe ese pedido
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /admin/pedidos/{id}/entregar:
+    post:
+      operationId: entregarPedido
+      summary: Marca como entregado un pedido enviado; sin cuerpo
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Id del pedido
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: Pedido ya Entregado; Cache-Control no-store
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PedidoAdminDto'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Sin rol Administrador
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: No existe ese pedido
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '409':
+          description: El pedido no está en Enviado (codigo transicion_invalida) o cambió al mismo tiempo (codigo conflicto)
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /admin/ventas:
+    get:
+      operationId: obtenerVentas
+      summary: Ventas (entregados) y compras por código de creadora
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Resumen; ceros si no hay datos
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VentasDto'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Sin rol Administrador
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    PedidoAdminResumenDto:
+      type: object
+      required: [id, clienteId, creadoUtc, estado, totalMxn, piezas, codigoCreadora]
+      properties:
+        id: { type: string, format: uuid }
+        clienteId: { type: string, format: uuid }
+        creadoUtc: { type: string, format: date-time }
+        estado: { type: string, enum: [PendientePago, Pagado, EnProduccion, Enviado, Entregado, Cancelado, Reembolsado] }
+        totalMxn: { type: number, format: double }
+        piezas: { type: integer, format: int32 }
+        codigoCreadora: { type: [string, 'null'] }
+    PaginaPedidosAdminDto:
+      type: object
+      required: [elementos, pagina, tamano, total]
+      properties:
+        elementos: { type: array, items: { $ref: '#/components/schemas/PedidoAdminResumenDto' } }
+        pagina: { type: integer, format: int32 }
+        tamano: { type: integer, format: int32 }
+        total: { type: integer, format: int32 }
+    PedidoAdminDto:
+      type: object
+      required: [id, clienteId, creadoUtc, estado, totalMxn, piezas, codigoCreadora, lineas, subtotalMxn, envioMxn, metodoEnvioNombre, domicilio, pagadoUtc, actualizadoUtc]
+      properties:
+        id: { type: string, format: uuid }
+        clienteId: { type: string, format: uuid }
+        creadoUtc: { type: string, format: date-time }
+        estado: { type: string, enum: [PendientePago, Pagado, EnProduccion, Enviado, Entregado, Cancelado, Reembolsado] }
+        totalMxn: { type: number, format: double }
+        piezas: { type: integer, format: int32 }
+        codigoCreadora: { type: [string, 'null'] }
+        lineas: { type: array, items: { $ref: '#/components/schemas/LineaPedidoDto' } }
+        subtotalMxn: { type: number, format: double }
+        envioMxn: { type: number, format: double }
+        metodoEnvioNombre: { type: string }
+        domicilio: { $ref: '#/components/schemas/DomicilioSolicitud' }
+        pagadoUtc: { type: [string, 'null'], format: date-time }
+        actualizadoUtc: { type: string, format: date-time }
+    VentasCodigoDto:
+      type: object
+      required: [codigo, nombreCreadora, activo, pedidosEntregados, totalEntregadoMxn, compras, totalComprasMxn]
+      properties:
+        codigo: { type: string }
+        nombreCreadora: { type: string }
+        activo: { type: boolean }
+        pedidosEntregados: { type: integer, format: int32 }
+        totalEntregadoMxn: { type: number, format: double }
+        compras: { type: integer, format: int32 }
+        totalComprasMxn: { type: number, format: double }
+    VentasDto:
+      type: object
+      required: [pedidosEntregados, totalEntregadoMxn, porCodigo]
+      properties:
+        pedidosEntregados: { type: integer, format: int32 }
+        totalEntregadoMxn: { type: number, format: double }
+        porCodigo: { type: array, items: { $ref: '#/components/schemas/VentasCodigoDto' } }
+    DomicilioSolicitud:
+      type: object
+      required: [destinatario, telefono, calle, ciudad, estado, codigoPostal]
+      properties:
+        destinatario:
+          type: [string, 'null']
+        telefono:
+          type: [string, 'null']
+        calle:
+          type: [string, 'null']
+        ciudad:
+          type: [string, 'null']
+        estado:
+          type: [string, 'null']
+        codigoPostal:
+          type: [string, 'null']
+          description: Obligatorio, exactamente cinco dígitos; no se valida que exista.
+    LineaPedidoDto:
+      type: object
+      required: [disenoSlug, disenoNombre, varianteId, color, talla, cantidad, precioUnitarioMxn]
+      properties:
+        disenoSlug:
+          type: string
+        disenoNombre:
+          type: string
+          description: Nombre vigente del diseño en el catálogo.
+        varianteId:
+          type: string
+          format: uuid
+        color:
+          type: string
+        talla:
+          type: string
+        cantidad:
+          type: integer
+          format: int32
+        precioUnitarioMxn:
+          type: number
+          format: double
+    ProblemDetails:
+      type: object
+      required: [type, title, status, codigo, idCorrelacion]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI que identifica el tipo de problema.
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        codigo:
+          type: string
+          description: Código estable del error.
+        idCorrelacion:
+          type: string
+          description: Identificador de correlación de la ejecución.
+        errores:
+          type: object
+          description: Errores por campo; solo en errores de validación.
+          additionalProperties:
+            type: array
+            items:
+              type: string
