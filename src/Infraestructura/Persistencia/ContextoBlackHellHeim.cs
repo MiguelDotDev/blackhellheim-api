@@ -7,6 +7,7 @@ using BlackHellHeim.Dominio.Mockups;
 using BlackHellHeim.Dominio.Pagos;
 using BlackHellHeim.Dominio.Pedidos;
 using BlackHellHeim.Dominio.Precios;
+using BlackHellHeim.Dominio.Resenas;
 using BlackHellHeim.Dominio.Tiendas;
 using BlackHellHeim.Dominio.Webhooks;
 using BlackHellHeim.Infraestructura.Identidad;
@@ -37,6 +38,8 @@ public class ContextoBlackHellHeim(DbContextOptions<ContextoBlackHellHeim> opcio
     public DbSet<LineaCarrito> LineasCarrito => Set<LineaCarrito>();
 
     public DbSet<Deseo> Deseos => Set<Deseo>();
+
+    public DbSet<Resena> Resenas => Set<Resena>();
 
     public DbSet<CodigoCreadora> CodigosCreadora => Set<CodigoCreadora>();
     public DbSet<Pedido> Pedidos => Set<Pedido>();
