@@ -1,0 +1,5 @@
+-- Reseñas de prueba, una vez aplicada AgregarResenas.
+SET NOCOUNT ON; SET XACT_ABORT ON;
+INSERT dbo.Resenas (Id, UsuarioId, DisenoId, Estrellas, Comentario, Alias, Oculta, CreadaUtc, ActualizadaUtc)
+VALUES (NEWID(), '11111111-1111-1111-1111-111111111111', '33333333-3333-3333-3333-333333333333', 5, N'Me encantó ✨', N'Ana', 0, SYSUTCDATETIME(), SYSUTCDATETIME()),
+       (NEWID(), '22222222-2222-2222-2222-222222222222', '33333333-3333-3333-3333-333333333333', 2, NULL, NULL, 1, SYSUTCDATETIME(), SYSUTCDATETIME());
