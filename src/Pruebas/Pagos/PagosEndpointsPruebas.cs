@@ -17,6 +17,7 @@ using BlackHellHeim.Pruebas.Comun;
 using BlackHellHeim.Pruebas.Dobles;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Xunit;
 
 namespace BlackHellHeim.Pruebas.Pagos;
@@ -31,7 +32,7 @@ public class PagosEndpointsPruebas(FabricaApiPruebas fabrica) : IClassFixture<Fa
     private sealed record Sitio(Func<Guid?, HttpClient> Cliente, RepositorioPedidosEnMemoria Pedidos, PasarelaPagoFalsa Pasarela,
         RepositorioEventosEnMemoria Eventos, ConsumidorFalso Consumidor, Guid PedidoId);
 
-    private Sitio Preparar(bool conClave = true, bool conSecreto = true, IPasarelaPago? adaptador = null)
+    private Sitio Preparar(bool conClave = true, bool conSecreto = true, IPasarelaPago? adaptador = null, ILoggerProvider? registros = null)
     {
         var catalogo = new RepositorioCarritosEnMemoria();
         var d = catalogo.AgregarDiseno("calavera");
@@ -56,6 +57,7 @@ public class PagosEndpointsPruebas(FabricaApiPruebas fabrica) : IClassFixture<Fa
             if (conSecreto) b.UseSetting("Stripe:SecretoWebhook", Secreto);
             b.ConfigureServices(s =>
             {
+                if (registros is not null) s.AddSingleton(registros);
                 s.AddSingleton<IRepositorioCarritos>(catalogo);
                 s.AddSingleton<IRepositorioPedidos>(pedidos);
                 s.AddSingleton<IRepositorioPagos>(new RepositorioPagosEnMemoria());
@@ -94,6 +96,51 @@ public class PagosEndpointsPruebas(FabricaApiPruebas fabrica) : IClassFixture<Fa
         if (cabecera == "auto") cabecera = $"t={t},v1={StripeAdaptadorPruebas.Firmar(Secreto, cuerpo, t)}";
         if (cabecera is not null) m.Headers.Add("Stripe-Signature", cabecera);
         return s.Cliente(null).SendAsync(m);
+    }
+
+    private sealed class CapturaRegistros : ILoggerProvider, ILogger
+    {
+        public List<string> Mensajes { get; } = [];
+        public ILogger CreateLogger(string categoria) => this;
+        public void Dispose() { }
+        public IDisposable? BeginScope<TState>(TState estado) where TState : notnull => null;
+        public bool IsEnabled(LogLevel nivel) => true;
+
+        public void Log<TState>(LogLevel nivel, EventId evento, TState estado, Exception? excepcion, Func<TState, Exception?, string> formateador)
+        {
+            lock (Mensajes) Mensajes.Add(formateador(estado, excepcion));
+        }
+    }
+
+    [Fact]
+    public async Task ElWebhookRegistraTipoIdYResultadoSinCuerpoNiFirmaNiSecreto()
+    {
+        var capturas = new CapturaRegistros();
+        var s = Preparar(registros: capturas);
+        const string conDatosPersonales = """{"id":"evt_9","type":"checkout.session.completed","data":{"object":{"id":"cs_x","customer_email":"ana.perez@correo.mx","customer_details":{"name":"Ana Pérez"}}}}""";
+        var t = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+        var firma = StripeAdaptadorPruebas.Firmar(Secreto, conDatosPersonales, t);
+
+        Assert.Equal(HttpStatusCode.OK, (await Webhook(s, conDatosPersonales, $"t={t},v1={firma}")).StatusCode);
+
+        var linea = Assert.Single(capturas.Mensajes, m => m.Contains("evt_9", StringComparison.Ordinal));
+        Assert.Contains("checkout.session.completed", linea);
+        Assert.Contains("Procesado", linea);
+        var todo = string.Join('\n', capturas.Mensajes);
+        foreach (var prohibido in new[] { "ana.perez", "Ana Pérez", "customer_email", firma, Secreto })
+            Assert.DoesNotContain(prohibido, todo);
+    }
+
+    [Fact]
+    public async Task ElWebhookRechazadoPorFirmaSeRegistraSinElCuerpo()
+    {
+        var capturas = new CapturaRegistros();
+        var s = Preparar(registros: capturas);
+
+        Assert.Equal(HttpStatusCode.Unauthorized, (await Webhook(s, Evento, "t=1,v1=abc")).StatusCode);
+
+        Assert.Contains(capturas.Mensajes, m => m.Contains("stripe", StringComparison.OrdinalIgnoreCase) && m.Contains("firma", StringComparison.OrdinalIgnoreCase));
+        Assert.DoesNotContain(capturas.Mensajes, m => m.Contains("checkout.session", StringComparison.Ordinal) || m.Contains("v1=abc", StringComparison.Ordinal));
     }
 
     [Fact]

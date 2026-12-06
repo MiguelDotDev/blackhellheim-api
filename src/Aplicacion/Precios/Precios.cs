@@ -41,12 +41,26 @@ public interface IRepositorioPrecios
 
 public sealed record TipoCambioResultado(decimal Valor, DateOnly Fecha, bool EsReserva);
 
+/// <summary>Caché negativa: recuerda hasta cuándo no se reintenta al proveedor tras un fallo. Un solo valor (acotada); se registra como singleton.</summary>
+public sealed class FalloRecienteTipoCambio
+{
+    public static readonly TimeSpan Ventana = TimeSpan.FromSeconds(60);
+
+    private long _hastaTicks;
+
+    public bool Activo(DateTimeOffset ahora) => ahora.UtcTicks < Interlocked.Read(ref _hastaTicks);
+
+    public void Registrar(DateTimeOffset ahora) => Interlocked.Exchange(ref _hastaTicks, (ahora + Ventana).UtcTicks);
+}
+
 /// <summary>Tipo de cambio de hoy (CDMX): una consulta al proveedor por día; si falla, usa el último guardado como reserva.</summary>
-public sealed class ServicioTipoCambio(IProveedorTipoCambio proveedor, IRepositorioPrecios repositorio, TimeProvider reloj, IAdvertencias advertencias)
+public sealed class ServicioTipoCambio(IProveedorTipoCambio proveedor, IRepositorioPrecios repositorio, TimeProvider reloj, IAdvertencias advertencias, FalloRecienteTipoCambio? fallosRecientes = null)
 {
     public const decimal RangoMaximo = 0.20m;
 
     private static readonly TimeZoneInfo ZonaMexico = BuscarZona();
+
+    private readonly FalloRecienteTipoCambio _fallos = fallosRecientes ?? new();
 
     public static DateOnly Hoy(TimeProvider reloj) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(reloj.GetUtcNow(), ZonaMexico).DateTime);
 
@@ -71,11 +85,13 @@ public sealed class ServicioTipoCambio(IProveedorTipoCambio proveedor, IReposito
         var fallo = false;
         try
         {
+            if (_fallos.Activo(reloj.GetUtcNow())) return ultimo is null ? null : new(ultimo.Valor, ultimo.Fecha, true);
             tasa = await proveedor.ObtenerAsync(cancelacion);
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             fallo = true;
+            _fallos.Registrar(reloj.GetUtcNow());
             advertencias.Advertir($"El proveedor de tipo de cambio falló ({e.GetType().Name}); se usa el último valor guardado.");
         }
 
