@@ -88,6 +88,9 @@ public sealed record ErrorUniforme(
     public static ErrorUniforme Prohibido(string idCorrelacion) =>
         new(TipoError.Prohibido, "acceso_prohibido", "No tienes permiso para este recurso.", null, idCorrelacion);
 
+    public static ErrorUniforme CompraRequerida(string idCorrelacion) =>
+        new(TipoError.Prohibido, "compra_requerida", "Solo puedes reseñar un diseño que hayas comprado y pagado.", null, idCorrelacion);
+
     public static ErrorUniforme Bloqueado(string idCorrelacion) =>
         new(TipoError.Bloqueado, "cuenta_bloqueada",
             "La cuenta está bloqueada temporalmente por demasiados intentos. Intenta más tarde.", null, idCorrelacion);

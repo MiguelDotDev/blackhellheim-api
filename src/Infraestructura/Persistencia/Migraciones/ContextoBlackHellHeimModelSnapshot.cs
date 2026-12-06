@@ -797,6 +797,53 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                     b.ToTable("TiposCambioDiarios", "dbo");
                 });
 
+            modelBuilder.Entity("BlackHellHeim.Dominio.Resenas.Resena", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ActualizadaUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Alias")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("Comentario")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTimeOffset>("CreadaUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid>("DisenoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset?>("EliminadaUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<byte>("Estrellas")
+                        .HasColumnType("tinyint");
+
+                    b.Property<bool>("Oculta")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DisenoId", "CreadaUtc");
+
+                    b.HasIndex("UsuarioId", "DisenoId")
+                        .IsUnique();
+
+                    b.ToTable("Resenas", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_Resenas_Estrellas", "[Estrellas] BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("BlackHellHeim.Dominio.Tiendas.Tienda", b =>
                 {
                     b.Property<string>("Codigo")
@@ -1274,6 +1321,21 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                         .WithMany()
                         .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Resenas.Resena", b =>
+                {
+                    b.HasOne("BlackHellHeim.Dominio.Disenos.Diseno", null)
+                        .WithMany()
+                        .HasForeignKey("DisenoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("BlackHellHeim.Infraestructura.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
