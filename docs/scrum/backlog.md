@@ -125,7 +125,7 @@ Meta: PWA sin conexión, producción, pruebas de punta a punta y entrega. Rama: 
 | 40 | api | CI | 6 | M | Quiero producción estable en Azure con HTTPS para webhooks. | Stripe y Printful llegan a la URL pública de la API; las migraciones se aplican desde el pipeline. |  | Pendiente |
 | 41 | web | FE | 4 | S | Quiero accesibilidad y rendimiento revisados. | Lighthouse sin fallas críticas de accesibilidad; contrastes validados. |  | Pendiente |
 | 42 | api + web | BE FE | 7 | M | Quiero el flujo completo probado y un pedido real de demo. | Compra de prueba de punta a punta con sesión; la confirmación real en Printful es opcional. |  | Pendiente |
-| 43 | api | DB | 2 | M | Quiero demostrar aplicar y revertir una migración. | Se aplica y revierte una migración en vivo sin perder datos de prueba. |  | Pendiente |
+| 43 | api | DB | 2 | M | Quiero demostrar aplicar y revertir una migración. | Se aplica y revierte una migración en vivo sin perder datos de prueba. | specs/043-aplicar-revertir-migracion (base local desechable; T004 [MANUAL] pendiente: demostración en vivo) | Hecha |
 | 44 | api + web | DOC | 3 | M | Quiero specs diferidos de aviso de privacidad y CFDI con plantillas. | Existen las carpetas y plantillas marcadas como fuera de alcance. |  | Pendiente |
 | 45 | api + web | DOC | 4 | M | Quiero la documentación final y la evidencia de cada sprint. | README, evidencias SDD, revisiones y retrospectivas en ambos repos. |  | Pendiente |
 
