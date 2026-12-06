@@ -193,7 +193,7 @@ components:
           format: double
     PedidoDto:
       type: object
-      required: [id, estado, lineas, subtotalMxn, envioMxn, totalMxn, domicilio, metodoEnvioNombre, creadoUtc, pagadoUtc, codigoCreadora]
+      required: [id, estado, lineas, subtotalMxn, envioMxn, totalMxn, domicilio, metodoEnvioNombre, creadoUtc, pagadoUtc, codigoCreadora, envios]
       properties:
         id:
           type: string
@@ -228,6 +228,27 @@ components:
         codigoCreadora:
           type: [string, 'null']
           description: Código guardado en el pedido, normalizado; null si no lleva.
+        envios:
+          type: array
+          description: Seguimiento por paquete (HU-32, webhooks de Printful); vacío si aún no hay envíos. Campo opcional para clientes existentes.
+          items:
+            $ref: '#/components/schemas/SeguimientoEnvioDto'
+    SeguimientoEnvioDto:
+      type: object
+      required: [transportista, numero, url, enviadoUtc]
+      properties:
+        transportista:
+          type: [string, 'null']
+          description: Printful no lo incluye en el webhook v2; null salvo que llegue.
+        numero:
+          type: [string, 'null']
+          description: Número de guía.
+        url:
+          type: [string, 'null']
+          description: Enlace de rastreo; solo https sin credenciales, si no null. La web lo abre como enlace externo.
+        enviadoUtc:
+          type: string
+          format: date-time
     ProblemDetails:
       type: object
       required: [type, title, status, codigo, idCorrelacion]
