@@ -4,6 +4,7 @@ using BlackHellHeim.Dominio.Creadoras;
 using BlackHellHeim.Dominio.Deseos;
 using BlackHellHeim.Dominio.Disenos;
 using BlackHellHeim.Dominio.Mockups;
+using BlackHellHeim.Dominio.Notificaciones;
 using BlackHellHeim.Dominio.Pagos;
 using BlackHellHeim.Dominio.Pedidos;
 using BlackHellHeim.Dominio.Precios;
@@ -40,6 +41,9 @@ public class ContextoBlackHellHeim(DbContextOptions<ContextoBlackHellHeim> opcio
     public DbSet<Deseo> Deseos => Set<Deseo>();
 
     public DbSet<Resena> Resenas => Set<Resena>();
+
+    public DbSet<Notificacion> Notificaciones => Set<Notificacion>();
+    public DbSet<SuscripcionPush> SuscripcionesPush => Set<SuscripcionPush>();
 
     public DbSet<CodigoCreadora> CodigosCreadora => Set<CodigoCreadora>();
     public DbSet<Pedido> Pedidos => Set<Pedido>();

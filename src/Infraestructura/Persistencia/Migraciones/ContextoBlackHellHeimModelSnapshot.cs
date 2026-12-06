@@ -418,6 +418,95 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                     b.ToTable("TareasMockup", "dbo");
                 });
 
+            modelBuilder.Entity("BlackHellHeim.Dominio.Notificaciones.Notificacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("CreadaUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("LeidaUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<Guid?>("PedidoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Texto")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PedidoId", "Tipo")
+                        .IsUnique()
+                        .HasFilter("[PedidoId] IS NOT NULL");
+
+                    b.HasIndex("UsuarioId", "CreadaUtc");
+
+                    b.HasIndex(new[] { "UsuarioId" }, "IX_Notificaciones_NoLeidas")
+                        .HasFilter("[LeidaUtc] IS NULL");
+
+                    b.ToTable("Notificaciones", "dbo");
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Notificaciones.SuscripcionPush", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("ActualizadaUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Auth")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Endpoint")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("EndpointHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("char(64)")
+                        .IsFixedLength();
+
+                    b.Property<string>("P256dh")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EndpointHash")
+                        .IsUnique();
+
+                    b.HasIndex("UsuarioId", "ActualizadaUtc");
+
+                    b.ToTable("SuscripcionesPush", "dbo");
+                });
+
             modelBuilder.Entity("BlackHellHeim.Dominio.Pagos.IntentoPago", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1261,6 +1350,24 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                     b.HasOne("BlackHellHeim.Dominio.Disenos.Diseno", null)
                         .WithMany()
                         .HasForeignKey("DisenoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Notificaciones.Notificacion", b =>
+                {
+                    b.HasOne("BlackHellHeim.Infraestructura.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("BlackHellHeim.Dominio.Notificaciones.SuscripcionPush", b =>
+                {
+                    b.HasOne("BlackHellHeim.Infraestructura.Identidad.Usuario", null)
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
