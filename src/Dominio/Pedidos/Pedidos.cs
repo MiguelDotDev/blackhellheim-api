@@ -28,9 +28,39 @@ public sealed class LineaPedido
     };
 }
 
+/// <summary>Un paquete enviado (HU-32): uno por <c>shipment.id</c> de Printful.</summary>
+public sealed record DatosEnvio(string EnvioId, string? Transportista, string? Numero, string? UrlRastreo, DateTimeOffset EnviadoUtc);
+
+public enum ResultadoEnvio { Registrado, Repetido, Ignorado }
+
+/// <summary>Seguimiento de un paquete. Los campos opcionales ya vienen saneados (<see cref="Pedido.RegistrarEnvio"/>).</summary>
+public sealed class SeguimientoEnvio(
+    Guid id, Guid pedidoId, string envioIdExterno, string? transportista, string? numero, string? urlRastreo, DateTimeOffset enviadoUtc)
+{
+    public const int MaxTexto = 100;
+    public const int MaxUrl = 500;
+
+    public Guid Id { get; private set; } = id;
+    public Guid PedidoId { get; private set; } = pedidoId;
+    public string EnvioIdExterno { get; private set; } = envioIdExterno;
+    public string? Transportista { get; private set; } = transportista;
+    public string? Numero { get; private set; } = numero;
+    public string? UrlRastreo { get; private set; } = urlRastreo;
+    public DateTimeOffset EnviadoUtc { get; private set; } = enviadoUtc;
+
+    /// <summary>Solo https, absoluta, sin credenciales y de longitud acotada; si no, null (la web la abre como enlace externo).</summary>
+    internal static string? UrlSegura(string? url) =>
+        url is { Length: > 0 and <= MaxUrl } && Uri.TryCreate(url, UriKind.Absolute, out var u)
+        && u.Scheme == Uri.UriSchemeHttps && u.UserInfo.Length == 0 ? url : null;
+
+    internal static string? TextoAcotado(string? texto) =>
+        texto?.Trim() is { Length: > 0 and <= MaxTexto } t ? t : null;
+}
+
 public sealed class Pedido
 {
     private readonly List<LineaPedido> _lineas = [];
+    private readonly List<SeguimientoEnvio> _seguimientos = [];
 
     private Pedido() { }
 
@@ -58,6 +88,7 @@ public sealed class Pedido
     /// <summary>Código de creadora normalizado (HU-31); se fija al crear y no participa en los montos.</summary>
     public string? CodigoCreadora { get; private set; }
     public IReadOnlyList<LineaPedido> Lineas => _lineas;
+    public IReadOnlyList<SeguimientoEnvio> Seguimientos => _seguimientos;
 
     public static Pedido Crear(Guid usuarioId, string clave, string huella, IReadOnlyList<LineaNuevaPedido> lineas, EnvioPedido envio, DomicilioPedido domicilio, DateTimeOffset ahora, string? codigoCreadora = null)
     {
@@ -87,6 +118,20 @@ public sealed class Pedido
     public void Entregar(DateTimeOffset ahora) => Transicionar(EstadoPedido.Entregado, ahora, EstadoPedido.Enviado);
     public void Cancelar(DateTimeOffset ahora) => Transicionar(EstadoPedido.Cancelado, ahora, EstadoPedido.PendientePago);
     public void Reembolsar(DateTimeOffset ahora) => Transicionar(EstadoPedido.Reembolsado, ahora, EstadoPedido.Pagado, EstadoPedido.EnProduccion);
+
+    /// <summary>
+    /// Registra un paquete enviado (HU-32). Pagado y EnProduccion pasan a Enviado; Enviado y Entregado solo suman el paquete
+    /// (nunca retroceden); el resto lo ignora. El mismo paquete dos veces es <see cref="ResultadoEnvio.Repetido"/>.
+    /// </summary>
+    public ResultadoEnvio RegistrarEnvio(DatosEnvio d, DateTimeOffset ahora)
+    {
+        if (Estado is EstadoPedido.PendientePago or EstadoPedido.Cancelado or EstadoPedido.Reembolsado) return ResultadoEnvio.Ignorado;
+        if (_seguimientos.Any(s => s.EnvioIdExterno == d.EnvioId)) return ResultadoEnvio.Repetido;
+        _seguimientos.Add(new SeguimientoEnvio(Guid.NewGuid(), Id, d.EnvioId, SeguimientoEnvio.TextoAcotado(d.Transportista),
+            SeguimientoEnvio.TextoAcotado(d.Numero), SeguimientoEnvio.UrlSegura(d.UrlRastreo), d.EnviadoUtc));
+        if (Estado is EstadoPedido.Pagado or EstadoPedido.EnProduccion) Transicionar(EstadoPedido.Enviado, ahora, EstadoPedido.Pagado, EstadoPedido.EnProduccion);
+        return ResultadoEnvio.Registrado;
+    }
 
     /// <summary>Actualiza precios y envío con los vigentes; solo en <see cref="EstadoPedido.PendientePago"/>.</summary>
     public void Refrescar(IReadOnlyList<LineaNuevaPedido> precios, EnvioPedido envio, DateTimeOffset ahora)

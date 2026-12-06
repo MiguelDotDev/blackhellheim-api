@@ -36,7 +36,11 @@ public sealed record LineaPedidoDto(string DisenoSlug, string DisenoNombre, Guid
 
 public sealed record PedidoDto(
     Guid Id, string Estado, IReadOnlyList<LineaPedidoDto> Lineas, decimal SubtotalMxn, decimal EnvioMxn, decimal TotalMxn,
-    DomicilioSolicitud Domicilio, string MetodoEnvioNombre, DateTimeOffset CreadoUtc, DateTimeOffset? PagadoUtc, string? CodigoCreadora);
+    DomicilioSolicitud Domicilio, string MetodoEnvioNombre, DateTimeOffset CreadoUtc, DateTimeOffset? PagadoUtc, string? CodigoCreadora,
+    IReadOnlyList<SeguimientoEnvioDto> Envios);
+
+/// <summary>Un paquete del pedido (HU-32). <c>Url</c> es siempre https o null.</summary>
+public sealed record SeguimientoEnvioDto(string? Transportista, string? Numero, string? Url, DateTimeOffset EnviadoUtc);
 
 /// <summary>Elemento del historial (HU-34): <c>Lineas</c> cuenta líneas y <c>Piezas</c> suma sus cantidades.</summary>
 public sealed record PedidoResumenDto(Guid Id, DateTimeOffset CreadoUtc, string Estado, decimal TotalMxn, int Lineas, int Piezas);
@@ -208,7 +212,9 @@ internal static class CalculoPedido
             })],
             p.SubtotalMxn, p.EnvioMxn, p.TotalMxn,
             new DomicilioSolicitud(p.DestinatarioNombre, p.Telefono, p.Calle, p.Ciudad, p.EstadoDomicilio, p.CodigoPostal),
-            p.MetodoEnvioNombre, p.CreadoUtc, p.PagadoUtc, p.CodigoCreadora);
+            p.MetodoEnvioNombre, p.CreadoUtc, p.PagadoUtc, p.CodigoCreadora,
+            [.. p.Seguimientos.OrderBy(s => s.EnviadoUtc).ThenBy(s => s.EnvioIdExterno, StringComparer.Ordinal)
+                .Select(s => new SeguimientoEnvioDto(s.Transportista, s.Numero, s.UrlRastreo, s.EnviadoUtc))]);
     }
 
     public static string Carga(Pedido p) => JsonSerializer.Serialize(new { pedidoId = p.Id, usuarioId = p.UsuarioId });

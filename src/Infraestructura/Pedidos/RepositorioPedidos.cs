@@ -11,7 +11,7 @@ namespace BlackHellHeim.Infraestructura.Pedidos;
 public sealed class RepositorioPedidos(ContextoBlackHellHeim contexto, IAvisoCambioPedido avisos, ILogger<RepositorioPedidos> registro) : IRepositorioPedidos
 {
     public Task<Pedido?> ObtenerAsync(Guid usuarioId, Guid pedidoId, CancellationToken cancelacion) =>
-        contexto.Pedidos.Include(p => p.Lineas).FirstOrDefaultAsync(p => p.Id == pedidoId && p.UsuarioId == usuarioId, cancelacion);
+        contexto.Pedidos.Include(p => p.Lineas).Include(p => p.Seguimientos).AsSplitQuery().FirstOrDefaultAsync(p => p.Id == pedidoId && p.UsuarioId == usuarioId, cancelacion);
 
     public Task<(IReadOnlyList<Pedido> Pedidos, int Total)> ListarAsync(Guid usuarioId, int pagina, int tamano, CancellationToken cancelacion) =>
         PaginarAsync(contexto.Pedidos.AsNoTracking().Where(p => p.UsuarioId == usuarioId), pagina, tamano, cancelacion);
@@ -40,10 +40,10 @@ public sealed class RepositorioPedidos(ContextoBlackHellHeim contexto, IAvisoCam
     }
 
     public Task<Pedido?> ObtenerPorIdAsync(Guid pedidoId, CancellationToken cancelacion) =>
-        contexto.Pedidos.Include(p => p.Lineas).FirstOrDefaultAsync(p => p.Id == pedidoId, cancelacion);
+        contexto.Pedidos.Include(p => p.Lineas).Include(p => p.Seguimientos).AsSplitQuery().FirstOrDefaultAsync(p => p.Id == pedidoId, cancelacion);
 
     public Task<Pedido?> ObtenerPorClaveAsync(Guid usuarioId, string clave, CancellationToken cancelacion) =>
-        contexto.Pedidos.Include(p => p.Lineas).FirstOrDefaultAsync(p => p.UsuarioId == usuarioId && p.ClaveIdempotencia == clave, cancelacion);
+        contexto.Pedidos.Include(p => p.Lineas).Include(p => p.Seguimientos).AsSplitQuery().FirstOrDefaultAsync(p => p.UsuarioId == usuarioId && p.ClaveIdempotencia == clave, cancelacion);
 
     public async Task<bool> CrearAsync(Pedido pedido, MensajeSalida mensaje, CancellationToken cancelacion)
     {
@@ -72,6 +72,13 @@ public sealed class RepositorioPedidos(ContextoBlackHellHeim contexto, IAvisoCam
             return true;
         }
         catch (DbUpdateConcurrencyException)
+        {
+            contexto.ChangeTracker.Clear();
+            return false;
+        }
+        // HU-32: dos eventos del mismo paquete a la vez; el que pierde se reintenta y ya lo ve registrado.
+        catch (DbUpdateException e) when (e.InnerException is SqlException { Number: 2601 or 2627 }
+            && contexto.ChangeTracker.Entries<SeguimientoEnvio>().Any(x => x.State == EntityState.Added))
         {
             contexto.ChangeTracker.Clear();
             return false;

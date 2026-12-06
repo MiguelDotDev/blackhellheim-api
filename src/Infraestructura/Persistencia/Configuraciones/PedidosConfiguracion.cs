@@ -38,6 +38,23 @@ public sealed class PedidoConfiguracion : IEntityTypeConfiguration<Pedido>
         c.HasIndex(x => x.CodigoCreadora);
         c.HasMany(x => x.Lineas).WithOne().HasForeignKey(l => l.PedidoId).OnDelete(DeleteBehavior.Cascade);
         c.Navigation(x => x.Lineas).UsePropertyAccessMode(PropertyAccessMode.Field);
+        c.HasMany(x => x.Seguimientos).WithOne().HasForeignKey(s => s.PedidoId).OnDelete(DeleteBehavior.Cascade);
+        c.Navigation(x => x.Seguimientos).UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+public sealed class SeguimientoEnvioConfiguracion : IEntityTypeConfiguration<SeguimientoEnvio>
+{
+    public void Configure(EntityTypeBuilder<SeguimientoEnvio> c)
+    {
+        c.ToTable("SeguimientosEnvio", "dbo");
+        c.HasKey(x => x.Id);
+        c.Property(x => x.Id).ValueGeneratedNever(); // sin esto EF trataría un hijo nuevo con Guid ya puesto como existente
+        c.Property(x => x.EnvioIdExterno).IsRequired().HasMaxLength(64).IsUnicode(false);
+        c.Property(x => x.Transportista).HasMaxLength(SeguimientoEnvio.MaxTexto);
+        c.Property(x => x.Numero).HasMaxLength(SeguimientoEnvio.MaxTexto);
+        c.Property(x => x.UrlRastreo).HasMaxLength(SeguimientoEnvio.MaxUrl).IsUnicode(false);
+        c.HasIndex(x => new { x.PedidoId, x.EnvioIdExterno }).IsUnique();
     }
 }
 

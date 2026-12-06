@@ -164,7 +164,7 @@ public class HistorialPedidosPruebas(FabricaApiPruebas fabrica) : IClassFixture<
         p.MarcarPagado(Base.AddHours(1));
         var pagado = await Json(c, $"/pedidos/{p.Id}");
 
-        Assert.Equal(["codigoCreadora", "creadoUtc", "domicilio", "envioMxn", "estado", "id", "lineas", "metodoEnvioNombre", "pagadoUtc", "subtotalMxn", "totalMxn"], Campos(pagado));
+        Assert.Equal(["codigoCreadora", "creadoUtc", "domicilio", "envioMxn", "envios", "estado", "id", "lineas", "metodoEnvioNombre", "pagadoUtc", "subtotalMxn", "totalMxn"], Campos(pagado));
         var linea = pagado.GetProperty("lineas")[0];
         Assert.Equal(["cantidad", "color", "disenoNombre", "disenoSlug", "precioUnitarioMxn", "talla", "varianteId"], Campos(linea));
         Assert.Equal(("Diseño calavera0", "Black", "M"), (linea.GetProperty("disenoNombre").GetString(), linea.GetProperty("color").GetString(), linea.GetProperty("talla").GetString()));
