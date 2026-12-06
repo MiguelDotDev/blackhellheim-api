@@ -86,12 +86,18 @@ public static class WebhooksEndpoints
                     return Error(new(TipoError.ArchivoDemasiadoGrande, "webhook_demasiado_grande", "El cuerpo supera 1 MB.", null, Id()));
 
                 if (!VerificadorFirmaStripe.EsValida(secreto, cuerpo, h.Request.Headers["Stripe-Signature"].ToString(), reloj.GetUtcNow()))
+                {
+                    registro.LogWarning("Webhook stripe rechazado: firma no válida.");
                     return Error(ErrorUniforme.NoAutenticado(Id()));
+                }
 
                 if (!TryLeerEventoStripe(cuerpo, out var idEvento, out var tipo))
                     return Error(ErrorUniforme.DeValidacion([new("cuerpo", "Se esperaba un JSON objeto con «id» y «type».")], Id()));
 
                 var r = await e.Send(new RecibirWebhookComando("stripe", idEvento, tipo, System.Text.Encoding.UTF8.GetString(cuerpo)), c);
+                // T026: solo tipo, id y resultado; nunca el cuerpo (trae datos personales), la firma ni el secreto.
+                registro.LogInformation("Webhook stripe: evento {Tipo} {Id} → {Resultado}.", tipo, idEvento,
+                    r.EsExito ? (r.Valor!.Repetido ? "repetido" : r.Valor.Estado.ToString()) : r.Error!.Codigo);
                 if (r.Valor is { CuerpoDistinto: true })
                     registro.LogWarning("Evento stripe/{Id} repetido con cuerpo distinto; se conserva el primero.", idEvento);
                 return r.EsExito ? Results.Ok() : Error(r.Error!);

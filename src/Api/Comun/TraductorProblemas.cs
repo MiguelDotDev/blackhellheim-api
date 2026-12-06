@@ -52,7 +52,9 @@ public static class TraductorProblemas
             TipoError.ArchivoDemasiadoGrande => ("Archivo demasiado grande", error.Mensaje),
             TipoError.NoDisponible when error.Codigo == "almacen_no_disponible" => ("Almacenamiento no disponible", error.Mensaje),
             TipoError.NoDisponible when error.Codigo == "tipo_cambio_no_disponible" => ("Tipo de cambio no disponible", error.Mensaje),
-            TipoError.NoDisponible => ("Base de datos no disponible", error.Mensaje),
+            TipoError.NoDisponible when error.Codigo == "webhook_no_configurado" => ("Webhook no disponible", error.Mensaje),
+            TipoError.NoDisponible when error.Codigo == "base_no_disponible" => ("Base de datos no disponible", error.Mensaje),
+            TipoError.NoDisponible => ("Servicio no disponible", error.Mensaje),
             TipoError.DemasiadasSolicitudes => ("Demasiadas solicitudes", error.Mensaje),
             _ => ("Error interno", error.Mensaje)
         };

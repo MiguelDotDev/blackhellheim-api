@@ -1,12 +1,14 @@
+using BlackHellHeim.Aplicacion.Notificaciones;
 using BlackHellHeim.Aplicacion.Pedidos;
 using BlackHellHeim.Dominio.Pedidos;
 using BlackHellHeim.Infraestructura.Persistencia;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 
 namespace BlackHellHeim.Infraestructura.Pedidos;
 
-public sealed class RepositorioPedidos(ContextoBlackHellHeim contexto) : IRepositorioPedidos
+public sealed class RepositorioPedidos(ContextoBlackHellHeim contexto, IAvisoCambioPedido avisos, ILogger<RepositorioPedidos> registro) : IRepositorioPedidos
 {
     public Task<Pedido?> ObtenerAsync(Guid usuarioId, Guid pedidoId, CancellationToken cancelacion) =>
         contexto.Pedidos.Include(p => p.Lineas).FirstOrDefaultAsync(p => p.Id == pedidoId && p.UsuarioId == usuarioId, cancelacion);
@@ -62,15 +64,30 @@ public sealed class RepositorioPedidos(ContextoBlackHellHeim contexto) : IReposi
     public async Task<bool> GuardarAsync(Pedido pedido, MensajeSalida? mensaje, CancellationToken cancelacion)
     {
         if (mensaje is not null) contexto.MensajesSalida.Add(mensaje);
+        var cambiaEstado = contexto.Entry(pedido).Property(p => p.Estado).IsModified;
         try
         {
             await contexto.SaveChangesAsync(cancelacion);
+            if (cambiaEstado) Avisar(pedido);
             return true;
         }
         catch (DbUpdateConcurrencyException)
         {
             contexto.ChangeTracker.Clear();
             return false;
+        }
+    }
+
+    /// <summary>El cambio ya está guardado: avisar (HU-35) nunca puede hacerlo fallar.</summary>
+    private void Avisar(Pedido pedido)
+    {
+        try
+        {
+            avisos.Avisar(new AvisoPedido(pedido.UsuarioId, pedido.Id, pedido.Estado, pedido.ActualizadoUtc));
+        }
+        catch (Exception e)
+        {
+            registro.LogError(e, "Pedido {Pedido} en {Estado} sin aviso.", pedido.Id, pedido.Estado);
         }
     }
 }

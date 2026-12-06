@@ -111,7 +111,7 @@ Meta: Notificaciones, push, reseñas y lista de deseos. Rama: `sprint/10`.
 
 | HU | Repos | Comp. | Horas | Prio | Historia | Criterio de aceptación | Spec | Estado |
 |---|---|---|---|---|---|---|---|---|
-| 35 | api + web | BE FE | 16 | S | Como cliente, quiero una bandeja de notificaciones y avisos push. | Un cambio de estado crea el aviso en la bandeja y llega como push a Android si hay permiso. |  | Pendiente |
+| 35 | api + web | BE FE | 16 | S | Como cliente, quiero una bandeja de notificaciones y avisos push. | Un cambio de estado crea el aviso en la bandeja y llega como push a Android si hay permiso. | specs/035-notificaciones (**solo parte API**; falta la web; el push a Android no está cumplido: T006–T008 [MANUAL] pendientes) | Hecha (parte API) |
 | 36 | api + web | BE FE | 6 | C | Como cliente, quiero una lista de deseos. | Agregar y quitar playeras; solo con sesión. | specs/036-lista-deseos (**solo parte API**; falta la web; T005–T006 [MANUAL] pendientes) | Hecha (parte API) |
 | 37 | api + web | BE FE | 14 | S | Como cliente, quiero reseñas con estrellas y comentarios. | Solo compradoras verificadas reseñan; la administradora puede ocultar contenido. | specs/037-resenas (**solo parte API**; falta la web; compra verificada desde Pagado hasta que exista HU-32; T005–T007 pendientes) | Hecha (parte API) |
 
