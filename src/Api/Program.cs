@@ -3,8 +3,10 @@ using BlackHellHeim.Api.Configuracion;
 using BlackHellHeim.Api.Endpoints;
 using BlackHellHeim.Api.Errores;
 using BlackHellHeim.Api.OpenApi;
+using BlackHellHeim.Aplicacion.Notificaciones;
 using BlackHellHeim.Aplicacion.Pedidos;
 using BlackHellHeim.Aplicacion.Tiendas.ConsultarTienda;
+using BlackHellHeim.Dominio.Notificaciones;
 using BlackHellHeim.Dominio.Pedidos;
 using BlackHellHeim.Infraestructura.Identidad;
 using BlackHellHeim.Infraestructura.Persistencia;
@@ -32,6 +34,7 @@ builder.Services.AgregarResenas();
 builder.Services.AgregarEnvios(builder.Configuration);
 builder.Services.AgregarPedidos();
 builder.Services.AgregarCreadoras();
+builder.Services.AgregarNotificaciones(builder.Configuration);
 builder.Services.AgregarPagos(builder.Configuration);
 builder.Services.AgregarSalida(builder.Configuration);
 builder.Services.AddHostedService<SembradoAdministrador>();
@@ -51,6 +54,8 @@ builder.Services.AddOpenApi("v1", opciones =>
         if (contexto.JsonPropertyInfo is { Name: "estado" } p && (p.DeclaringType == typeof(PedidoDto) || p.DeclaringType == typeof(PedidoResumenDto)
             || p.DeclaringType == typeof(PedidoAdminDto) || p.DeclaringType == typeof(PedidoAdminResumenDto)))
             esquema.Enum = [.. Enum.GetNames<EstadoPedido>().Select(n => (System.Text.Json.Nodes.JsonNode)n)];
+        if (contexto.JsonPropertyInfo is { Name: "tipo" } t && t.DeclaringType == typeof(NotificacionDto))
+            esquema.Enum = [.. Notificacion.Tipos.Select(n => (System.Text.Json.Nodes.JsonNode)n)];
         return Task.CompletedTask;
     });
     // La clave es obligatoria en el contrato, pero se lee como opcional para que su ausencia sea un 400 uniforme (ProblemDetails) y no un 400 vacío del enlazador.
@@ -92,6 +97,7 @@ app.MapearPedidos();
 app.MapearPedidosAdmin();
 app.MapearCodigosCreadora();
 app.MapearPagos();
+app.MapearNotificaciones();
 app.MapearWebhooks();
 app.MapearMockupsAdmin();
 app.MapearSaludBaseDatos();
