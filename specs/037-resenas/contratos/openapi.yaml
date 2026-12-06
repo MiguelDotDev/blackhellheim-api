@@ -1,0 +1,510 @@
+openapi: 3.1.1
+info:
+  title: BlackHellHeim API — reseñas
+  version: 0.1.0
+paths:
+  /catalogo/playeras/{slug}/resenas:
+    get:
+      operationId: listarResenas
+      summary: Reseñas visibles de una playera y su resumen
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: pagina
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: tamano
+          in: query
+          schema:
+            type: integer
+            format: int32
+      responses:
+        '200':
+          description: Página y resumen
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaResenasDto'
+        '400':
+          description: Solicitud no válida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Diseño inexistente o no publicado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /catalogo/playeras/{slug}/resenas/mia:
+    get:
+      operationId: obtenerMiResena
+      summary: Mi reseña, aunque esté oculta
+      security:
+        - bearer: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Mi reseña
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MiResenaDto'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Diseño no disponible o sin reseña mía
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    put:
+      operationId: guardarMiResena
+      summary: Crea o reemplaza mi reseña
+      security:
+        - bearer: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResenaSolicitud'
+      responses:
+        '204':
+          description: Guardada
+        '400':
+          description: Solicitud no válida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: No has comprado este diseño
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: Diseño inexistente o no publicado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '429':
+          description: Demasiados intentos
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetailsReintento'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    delete:
+      operationId: borrarMiResena
+      summary: Borra mi reseña (idempotente)
+      security:
+        - bearer: []
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204':
+          description: Sin reseña mía
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /admin/resenas:
+    get:
+      operationId: listarResenasAdmin
+      summary: Todas las reseñas, incluidas las ocultas
+      security:
+        - bearer: []
+      parameters:
+        - name: pagina
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: tamano
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: oculta
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Página
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaResenasAdminDto'
+        '400':
+          description: Solicitud no válida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Sin rol Administrador
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /admin/resenas/{id}/ocultar:
+    post:
+      operationId: ocultarResena
+      summary: Ocultar una reseña (idempotente)
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Oculta
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Sin rol Administrador
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: No existe la reseña
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /admin/resenas/{id}/mostrar:
+    post:
+      operationId: mostrarResena
+      summary: Mostrar una reseña (idempotente)
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Visible
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '403':
+          description: Sin rol Administrador
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: No existe la reseña
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    ResenaSolicitud:
+      type: object
+      required: [estrellas]
+      properties:
+        estrellas:
+          type: [integer, 'null']
+          format: int32
+          description: Obligatorio; entero de 1 a 5 (nulo o ausente da 400).
+        comentario:
+          type: [string, 'null']
+          description: Máximo 1000 caracteres tras recortar.
+        alias:
+          type: [string, 'null']
+          description: Máximo 40 caracteres tras recortar, sin «@».
+    ResenaDto:
+      type: object
+      required: [autora, estrellas, comentario, creadaUtc, actualizadaUtc]
+      properties:
+        autora:
+          type: string
+        estrellas:
+          type: integer
+          format: int32
+        comentario:
+          type: [string, 'null']
+        creadaUtc:
+          type: string
+          format: date-time
+        actualizadaUtc:
+          type: string
+          format: date-time
+    MiResenaDto:
+      type: object
+      required: [estrellas, comentario, alias, oculta, creadaUtc, actualizadaUtc]
+      properties:
+        estrellas:
+          type: integer
+          format: int32
+        comentario:
+          type: [string, 'null']
+        alias:
+          type: [string, 'null']
+        oculta:
+          type: boolean
+        creadaUtc:
+          type: string
+          format: date-time
+        actualizadaUtc:
+          type: string
+          format: date-time
+    ConteoEstrellasDto:
+      type: object
+      required: [estrellas, total]
+      properties:
+        estrellas:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+    ResumenResenasDto:
+      type: object
+      required: [promedio, total, distribucion]
+      properties:
+        promedio:
+          type: [number, 'null']
+          format: double
+        total:
+          type: integer
+          format: int32
+        distribucion:
+          type: array
+          items:
+            $ref: '#/components/schemas/ConteoEstrellasDto'
+    PaginaResenasDto:
+      type: object
+      required: [resumen, elementos, pagina, tamano, total]
+      properties:
+        resumen:
+          $ref: '#/components/schemas/ResumenResenasDto'
+        elementos:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResenaDto'
+        pagina:
+          type: integer
+          format: int32
+        tamano:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+    ResenaAdminDto:
+      type: object
+      required: [id, disenoSlug, disenoNombre, autora, estrellas, comentario, oculta, creadaUtc, actualizadaUtc]
+      properties:
+        id:
+          type: string
+          format: uuid
+        disenoSlug:
+          type: string
+        disenoNombre:
+          type: string
+        autora:
+          type: string
+        estrellas:
+          type: integer
+          format: int32
+        comentario:
+          type: [string, 'null']
+        oculta:
+          type: boolean
+        creadaUtc:
+          type: string
+          format: date-time
+        actualizadaUtc:
+          type: string
+          format: date-time
+    PaginaResenasAdminDto:
+      type: object
+      required: [elementos, pagina, tamano, total]
+      properties:
+        elementos:
+          type: array
+          items:
+            $ref: '#/components/schemas/ResenaAdminDto'
+        pagina:
+          type: integer
+          format: int32
+        tamano:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+    ProblemDetails:
+      type: object
+      required: [type, title, status, codigo, idCorrelacion]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI que identifica el tipo de problema.
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        codigo:
+          type: string
+          description: Código estable del error.
+        idCorrelacion:
+          type: string
+          description: Identificador de correlación de la ejecución.
+        errores:
+          type: object
+          description: Errores por campo; solo en errores de validación.
+          additionalProperties:
+            type: array
+            items:
+              type: string
+    ProblemDetailsReintento:
+      type: object
+      required: [type, title, status, codigo, idCorrelacion, retryAfter]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI que identifica el tipo de problema.
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        codigo:
+          type: string
+          description: Código estable del error.
+        idCorrelacion:
+          type: string
+          description: Identificador de correlación de la ejecución.
+        retryAfter:
+          type: integer
+          format: int32
+          description: Segundos que hay que esperar antes de reintentar.
+        errores:
+          type: object
+          description: Errores por campo; solo en errores de validación.
+          additionalProperties:
+            type: array
+            items:
+              type: string
