@@ -1,0 +1,305 @@
+openapi: 3.1.1
+info:
+  title: BlackHellHeim API · Notificaciones (HU-35)
+  version: '1.0'
+paths:
+  /notificaciones:
+    get:
+      operationId: listarNotificaciones
+      summary: Mi bandeja, de la más reciente a la más antigua
+      security:
+        - bearer: []
+      parameters:
+        - name: pagina
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: tamano
+          in: query
+          schema:
+            type: integer
+            format: int32
+        - name: soloNoLeidas
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginaNotificacionesDto'
+        '400':
+          description: Solicitud no válida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /notificaciones/{id}/leer:
+    post:
+      operationId: leerNotificacion
+      summary: Marcar como leída (idempotente)
+      security:
+        - bearer: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Correcto
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: No encontrado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /notificaciones/leer-todas:
+    post:
+      operationId: leerTodasLasNotificaciones
+      summary: Marcar todas como leídas
+      security:
+        - bearer: []
+      responses:
+        '204':
+          description: Correcto
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /notificaciones/push/clave-publica:
+    get:
+      operationId: obtenerClavePush
+      summary: Clave VAPID pública; 404 si el push no está activo
+      security:
+        - bearer: []
+      responses:
+        '200':
+          description: Correcto
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClavePushDto'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '404':
+          description: No encontrado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+  /notificaciones/push/suscripcion:
+    post:
+      operationId: guardarSuscripcionPush
+      summary: Registrar este dispositivo (idempotente por endpoint)
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SuscripcionPushSolicitud'
+      responses:
+        '204':
+          description: Correcto
+        '400':
+          description: Solicitud no válida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+    delete:
+      operationId: borrarSuscripcionPush
+      summary: Quitar mi suscripción (idempotente)
+      security:
+        - bearer: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BajaPushSolicitud'
+      responses:
+        '204':
+          description: Correcto
+        '400':
+          description: Solicitud no válida
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '401':
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+        '500':
+          description: Error inesperado
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/ProblemDetails'
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    NotificacionDto:
+      type: object
+      required: [id, tipo, titulo, texto, pedidoId, creadaUtc, leidaUtc]
+      properties:
+        id:
+          type: string
+          format: uuid
+        tipo:
+          type: string
+          enum: [Pagado, EnProduccion, Enviado, Entregado, Cancelado, Reembolsado]
+        titulo:
+          type: string
+        texto:
+          type: string
+        pedidoId:
+          type: [string, 'null']
+          format: uuid
+        creadaUtc:
+          type: string
+          format: date-time
+        leidaUtc:
+          type: [string, 'null']
+          format: date-time
+    PaginaNotificacionesDto:
+      type: object
+      required: [elementos, pagina, tamano, total, noLeidas]
+      properties:
+        elementos:
+          type: array
+          items:
+            $ref: '#/components/schemas/NotificacionDto'
+        pagina:
+          type: integer
+          format: int32
+        tamano:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int32
+        noLeidas:
+          type: integer
+          format: int32
+    ClavePushDto:
+      type: object
+      required: [clavePublica]
+      properties:
+        clavePublica:
+          type: string
+    SuscripcionPushSolicitud:
+      type: object
+      required: [endpoint, p256dh, auth]
+      properties:
+        endpoint:
+          type: [string, 'null']
+        p256dh:
+          type: [string, 'null']
+        auth:
+          type: [string, 'null']
+    BajaPushSolicitud:
+      type: object
+      required: [endpoint]
+      properties:
+        endpoint:
+          type: [string, 'null']
+    ProblemDetails:
+      type: object
+      required: [type, title, status, codigo, idCorrelacion]
+      properties:
+        type:
+          type: string
+          format: uri
+          description: URI que identifica el tipo de problema.
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        codigo:
+          type: string
+          description: Código estable del error.
+        idCorrelacion:
+          type: string
+          description: Identificador de correlación de la ejecución.
+        errores:
+          type: object
+          description: Errores por campo; solo en errores de validación.
+          additionalProperties:
+            type: array
+            items:
+              type: string
