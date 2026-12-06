@@ -47,7 +47,7 @@ Criterio independiente: cada evento deja el intento y el pedido en el estado esp
 
 ## Fase 9: pendientes y mejoras tras la prueba real (sin implementar)
 - [ ] T025 [MANUAL] Confirmar qué métodos ofrece la página de Checkout (en particular, si aparece OXXO).
-- [ ] T026 [BE] Registrar en el webhook de Stripe el tipo de evento, el id `evt_…` y el estado HTTP devuelto, sin cuerpo ni secretos.
+- [x] T026 [BE] Registrar en el webhook de Stripe el tipo de evento, el id `evt_…` y el resultado del procesamiento (estado del evento o código de error), sin cuerpo, firma ni secretos; la firma inválida se registra sin cuerpo.
 - [ ] T027 [BE] Fijar la cabecera `Stripe-Version` en `PasarelaPagoStripe` (al menos `2026-09-30.endive`) para que un cambio de versión de la cuenta no altere la petición; revisar aparte la versión del endpoint del webhook.
 
 ## Fase 10: idioma de Checkout (2026-12-04)
