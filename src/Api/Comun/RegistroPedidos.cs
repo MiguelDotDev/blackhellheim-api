@@ -1,6 +1,7 @@
 using BlackHellHeim.Aplicacion.Comun.Validacion;
 using BlackHellHeim.Aplicacion.Envios;
 using BlackHellHeim.Aplicacion.Pedidos;
+using BlackHellHeim.Aplicacion.Webhooks;
 using BlackHellHeim.Infraestructura.Pedidos;
 
 namespace BlackHellHeim.Api.Comun;
@@ -15,6 +16,7 @@ public static class RegistroPedidos
         servicios.AddScoped<IValidadorSolicitud<ListarPedidosQuery>, ValidadorListarPedidos>();
         servicios.AddScoped<IValidadorSolicitud<ListarPedidosAdminQuery>, ValidadorListarPedidosAdmin>();
         servicios.AddScoped<ManejadorCotizarEnvio>();
+        servicios.AddScoped<IManejadorEventoProveedor, ManejadorEnvioPrintful>(); // HU-32
         return servicios;
     }
 }
