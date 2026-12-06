@@ -19,6 +19,7 @@ public static class RegistroPrecios
         servicios.AddHttpClient<IProveedorTipoCambio, ProveedorTipoCambioBanxico>(c => c.Timeout = TimeSpan.FromSeconds(10));
         servicios.AddSingleton<IAdvertencias, AdvertenciasLogger>();
         servicios.AddScoped<IRepositorioPrecios, RepositorioPrecios>();
+        servicios.AddSingleton<FalloRecienteTipoCambio>();
         servicios.AddScoped<ServicioTipoCambio>();
         servicios.AddScoped<ICalculadoraPrecios, ServicioPrecios>();
         servicios.AddScoped<IValidadorSolicitud<ActualizarParametrosPrecioComando>, ValidadorActualizarParametrosPrecio>();
