@@ -80,7 +80,9 @@ public class ServicioTipoCambioPruebas
     private readonly AdvertenciasFalsas _avisos = new();
     private readonly RelojFijo _reloj = new(Manana);
 
-    private ServicioTipoCambio Crear() => new(_proveedor, _repo, _reloj, _avisos);
+    private readonly FalloRecienteTipoCambio _fallos = new();
+
+    private ServicioTipoCambio Crear() => new(_proveedor, _repo, _reloj, _avisos, _fallos);
 
     [Fact]
     public async Task ObtieneDelProveedorYLoGuarda()
@@ -112,6 +114,44 @@ public class ServicioTipoCambioPruebas
         Assert.Equal(new TipoCambioResultado(18.0m, Hoy.AddDays(-3), true), r);
         Assert.Single(_avisos.Mensajes);
         Assert.Single(_repo.Tasas);
+    }
+
+    [Fact]
+    public async Task TrasUnFalloNoReintentaAlProveedorDentroDeLaVentanaYSigueServiendoElUltimoBueno()
+    {
+        _repo.Tasas.Add(TipoCambioDiario.Crear(Hoy.AddDays(-3), 18.0m, "falso", Manana));
+        _proveedor.Falla = true;
+
+        await Crear().ObtenerDelDiaAsync(default);
+        _reloj.Ahora = Manana.AddSeconds(FalloRecienteTipoCambio.Ventana.TotalSeconds - 1);
+        var r = await Crear().ObtenerDelDiaAsync(default);
+
+        Assert.Equal(1, _proveedor.Llamadas);
+        Assert.Equal(new TipoCambioResultado(18.0m, Hoy.AddDays(-3), true), r);
+    }
+
+    [Fact]
+    public async Task PasadaLaVentanaVuelveAIntentarYSiRespondeBienGuarda()
+    {
+        _proveedor.Falla = true;
+        await Crear().ObtenerDelDiaAsync(default);
+
+        _proveedor.Falla = false;
+        _reloj.Ahora = Manana.AddSeconds(FalloRecienteTipoCambio.Ventana.TotalSeconds + 1);
+        var r = await Crear().ObtenerDelDiaAsync(default);
+
+        Assert.Equal(2, _proveedor.Llamadas);
+        Assert.Equal(18.5m, r!.Valor);
+    }
+
+    [Fact]
+    public async Task UnProveedorQueRespondeNoActivaLaVentana()
+    {
+        _proveedor.Tasa = null; // sin dato publicado: respuesta válida, no es un fallo
+        await Crear().ObtenerDelDiaAsync(default);
+        await Crear().ObtenerDelDiaAsync(default);
+
+        Assert.Equal(2, _proveedor.Llamadas);
     }
 
     [Fact]
