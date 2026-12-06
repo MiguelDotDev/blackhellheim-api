@@ -810,6 +810,44 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                         });
                 });
 
+            modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.SeguimientoEnvio", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTimeOffset>("EnviadoUtc")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("EnvioIdExterno")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Numero")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("PedidoId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Transportista")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("UrlRastreo")
+                        .HasMaxLength(500)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(500)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PedidoId", "EnvioIdExterno")
+                        .IsUnique();
+
+                    b.ToTable("SeguimientosEnvio", "dbo");
+                });
+
             modelBuilder.Entity("BlackHellHeim.Dominio.Precios.ParametrosPrecio", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1431,6 +1469,15 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.SeguimientoEnvio", b =>
+                {
+                    b.HasOne("BlackHellHeim.Dominio.Pedidos.Pedido", null)
+                        .WithMany("Seguimientos")
+                        .HasForeignKey("PedidoId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("BlackHellHeim.Dominio.Resenas.Resena", b =>
                 {
                     b.HasOne("BlackHellHeim.Dominio.Disenos.Diseno", null)
@@ -1525,6 +1572,8 @@ namespace BlackHellHeim.Infraestructura.Persistencia.Migraciones
             modelBuilder.Entity("BlackHellHeim.Dominio.Pedidos.Pedido", b =>
                 {
                     b.Navigation("Lineas");
+
+                    b.Navigation("Seguimientos");
                 });
 #pragma warning restore 612, 618
         }
